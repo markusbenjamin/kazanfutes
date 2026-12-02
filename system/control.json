@@ -13,8 +13,8 @@
             "reason": "above"
         },
         "4": {
-            "vote": 1,
-            "reason": "d_high"
+            "vote": 0,
+            "reason": "above"
         },
         "5": {
             "vote": 0,
@@ -37,8 +37,8 @@
             "reason": "above"
         },
         "10": {
-            "vote": 0,
-            "reason": "h_off"
+            "vote": 1,
+            "reason": "below"
         },
         "12": {
             "vote": 0,
@@ -51,70 +51,70 @@
     },
     "cycles": {
         "1": 0,
-        "2": 1,
+        "2": 0,
         "3": 0,
-        "4": 0
+        "4": 1
     },
     "heat_requests": {
         "1": 0,
-        "2": 1,
+        "2": 0,
         "3": 0,
-        "4": 0
+        "4": 1
     },
     "rain_protection": {
         "version": 1,
-        "checked_at": 1796250551.600222,
+        "checked_at": 1796251152.3342924,
         "boiler_inhibited": false,
         "policy_phase": "normal",
         "policy_error": null,
         "heat_restored_at": 1795121107.0239162,
         "cycles": {
             "1": {
-                "supply_c": 66.0,
-                "observed_at": 1796250543.0,
+                "supply_c": 61.0,
+                "observed_at": 1796251144.0,
                 "fresh": true,
                 "heat_requested": false,
                 "pump_command": 0,
                 "pump_actual": 0,
                 "reason": "no_heat_request",
                 "warm_samples": 2,
-                "last_warm_sample": 1796250543.0,
+                "last_warm_sample": 1796251144.0,
                 "last_stop_at": 1796241852.9546921
             },
             "2": {
-                "supply_c": 66.0,
-                "observed_at": 1796250543.0,
+                "supply_c": 58.0,
+                "observed_at": 1796251144.0,
+                "fresh": true,
+                "heat_requested": false,
+                "pump_command": 0,
+                "pump_actual": 0,
+                "reason": "no_heat_request",
+                "warm_samples": 2,
+                "last_warm_sample": 1796251144.0,
+                "last_stop_at": 1796251032.9180315
+            },
+            "3": {
+                "supply_c": 62.0,
+                "observed_at": 1796251144.0,
+                "fresh": true,
+                "heat_requested": false,
+                "pump_command": 0,
+                "pump_actual": 0,
+                "reason": "no_heat_request",
+                "warm_samples": 2,
+                "last_warm_sample": 1796251144.0,
+                "last_stop_at": 1796245225.7164629
+            },
+            "4": {
+                "supply_c": 61.0,
+                "observed_at": 1796251144.0,
                 "fresh": true,
                 "heat_requested": true,
                 "pump_command": 1,
                 "pump_actual": 1,
                 "reason": "normal",
                 "warm_samples": 2,
-                "last_warm_sample": 1796250543.0,
-                "last_stop_at": 1796245752.343304
-            },
-            "3": {
-                "supply_c": 69.0,
-                "observed_at": 1796250543.0,
-                "fresh": true,
-                "heat_requested": false,
-                "pump_command": 0,
-                "pump_actual": 0,
-                "reason": "no_heat_request",
-                "warm_samples": 2,
-                "last_warm_sample": 1796250543.0,
-                "last_stop_at": 1796245225.7164629
-            },
-            "4": {
-                "supply_c": 65.0,
-                "observed_at": 1796250543.0,
-                "fresh": true,
-                "heat_requested": false,
-                "pump_command": 0,
-                "pump_actual": 0,
-                "reason": "no_heat_request",
-                "warm_samples": 2,
-                "last_warm_sample": 1796250543.0,
+                "last_warm_sample": 1796251144.0,
                 "last_stop_at": 1796244029.4290383
             }
         },
@@ -125,5 +125,5 @@
     },
     "boiler": 1,
     "pid_commands_confirmed": true,
-    "last_updated": "2026-12-02-23-29-11"
+    "last_updated": "2026-12-02-23-39-12"
 }
