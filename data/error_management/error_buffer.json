@@ -31370,5 +31370,27 @@
         "reported_timestamp": null,
         "checked": false,
         "checked_timestamp": null
+    },
+    {
+        "message": "Unexpected error while trying to generate schedule: unconverted data remains: .5.",
+        "severity": 3,
+        "origin": "schedule_and_config_updater.py/generate_schedule:269 --> schedule_and_config_updater.py/<listcomp>:271 --> _strptime.py/_strptime_datetime:568 --> _strptime.py/_strptime:352",
+        "origin_timestamp": "2026-12-03-23-05-31",
+        "registration_timestamp": null,
+        "reported": false,
+        "reported_timestamp": null,
+        "checked": false,
+        "checked_timestamp": null
+    },
+    {
+        "message": "Unexpected error while trying to generate condensed schedule: 'NoneType' object is not subscriptable.",
+        "severity": 3,
+        "origin": "schedule_and_config_updater.py/generate_condensed_schedule:238",
+        "origin_timestamp": "2026-12-03-23-05-32",
+        "registration_timestamp": null,
+        "reported": false,
+        "reported_timestamp": null,
+        "checked": false,
+        "checked_timestamp": null
     }
 ]
