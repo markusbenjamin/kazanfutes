@@ -6565,5 +6565,16 @@
         "reported_timestamp": "2026-12-05-13-00-34",
         "checked": true,
         "checked_timestamp": "2026-12-05-13-00-34"
+    },
+    {
+        "message": "Firebase status upload failed; local control completed: HTTPSConnectionPool(host='kazanfutes-71b78-default-rtdb.europe-west1.firebasedatabase.app', port=443): Read timed out. (read timeout=3).",
+        "severity": 1,
+        "origin": "heating_control.py/publish:237 --> api.py/patch:145 --> api.py/request:59 --> sessions.py/request:589 --> sessions.py/send:703 --> adapters.py/send:713",
+        "origin_timestamp": "2026-12-06-01-00-25",
+        "registration_timestamp": "2026-12-06-01-00-25",
+        "reported": true,
+        "reported_timestamp": "2026-12-06-01-00-31",
+        "checked": true,
+        "checked_timestamp": "2026-12-06-01-00-31"
     }
 ]
