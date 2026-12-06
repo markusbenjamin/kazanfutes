@@ -8908,5 +8908,49 @@
         "reported_timestamp": "2026-12-06-00-15-29",
         "checked": false,
         "checked_timestamp": null
+    },
+    {
+        "message": "FusionSolar inverter is unavailable to the logger: Message: script timeout\n  (Session info: chrome=152.0.7977.82)\n.",
+        "severity": 2,
+        "origin": "pv_logger.py/main:514 --> pv_logger.py/read_live_row:393 --> pv_logger.py/read_inverter_status:305 --> pv_logger.py/fetch_json:223 --> webdriver.py/execute_async_script:621 --> webdriver.py/execute:492 --> errorhandler.py/check_response:232",
+        "origin_timestamp": "2026-12-06-16-01-03",
+        "registration_timestamp": "2026-12-06-16-01-03",
+        "reported": true,
+        "reported_timestamp": "2026-12-06-16-05-30",
+        "checked": false,
+        "checked_timestamp": null
+    },
+    {
+        "message": "Unexpected error while trying to read and log weather station state: could not find 'golya_radiatorok_shelly' by configured DS18B20 address on 10.10.120.0/24, 192.168.29.0/24.",
+        "severity": 2,
+        "origin": "weather_station_logger.py:20 --> shelly_discovery.py/resolve_one:448",
+        "origin_timestamp": "2026-12-06-16-01-15",
+        "registration_timestamp": "2026-12-06-16-01-15",
+        "reported": true,
+        "reported_timestamp": "2026-12-06-16-05-30",
+        "checked": false,
+        "checked_timestamp": null
+    },
+    {
+        "message": "module error acquiring pump powers: pump 1 did not return required status after 3 attempts: response did not contain a DPS dictionary; response keys were ['Err', 'Error', 'Payload'].",
+        "severity": 2,
+        "origin": "pump_power_logger.py:25 --> project.py/get_pump_powers:1214 --> project.py/_read_pump_dps:1201",
+        "origin_timestamp": "2026-12-06-16-02-09",
+        "registration_timestamp": "2026-12-06-16-02-09",
+        "reported": true,
+        "reported_timestamp": "2026-12-06-16-05-30",
+        "checked": false,
+        "checked_timestamp": null
+    },
+    {
+        "message": "Could not read pump 1; its state is unknown: couldn't read state of pump 1: pump 1 did not return required status after 3 attempts: response did not contain a DPS dictionary; response keys were ['Err', 'Error', 'Payload'] (ModuleException).",
+        "severity": 2,
+        "origin": "heating_control.py/get_system_state:487 --> project.py/get_pump_state:1231",
+        "origin_timestamp": "2026-12-06-16-02-38",
+        "registration_timestamp": "2026-12-06-16-02-38",
+        "reported": true,
+        "reported_timestamp": "2026-12-06-16-05-30",
+        "checked": false,
+        "checked_timestamp": null
     }
 ]
