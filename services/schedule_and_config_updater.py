@@ -13,8 +13,8 @@ from utils.room_registry import read_request_rows, request_marker_rows, load_roo
 from utils.weekly_cycle_config import weekly_presence
 from services.room_id_scheduler import LocalWeeklyBaseline, refresh_registry
 from utils.scheduling_temperature import get_scheduling_external_temperature
-from utils.heating_targets import (request_temperature, warming_parameters,
-                                   cycle_off_requests, cycle_off_mode)
+from utils.heating_targets import (request_temperature, request_time, request_duration,
+                                   warming_parameters, cycle_off_requests, cycle_off_mode)
 
 export_path_prefix = ""
 #export_path_prefix = "dev/"
@@ -266,10 +266,15 @@ def generate_condensed_schedule(already_existing_presence_with_override = None, 
 def generate_schedule(for_how_many_days : int):
     success = False
     try:
-        override_commands_for_rooms = [command for command in read_request_rows(
+        room_requests = read_request_rows(
             load_csv_to_2D_array(local_scheduling_files_relative_path + '/override_rooms.csv'), rooms_info)
-            if datetime.strptime(command['date'] + '-' + command['hour_of_day'], '%d/%m/%Y-%H')
-            + timedelta(hours=int(command['duration'])) >= datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)]
+        start_of_today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        override_commands_for_rooms = []
+        for command in room_requests:
+            start = request_time(command['date'], command['hour_of_day'])
+            end = start + request_duration(command['duration'])
+            if end >= start_of_today:
+                override_commands_for_rooms.append({**command, 'start': start, 'end': end})
 
         override_commands_for_cycles = cycle_off_requests(
             load_csv_to_2D_array(local_scheduling_files_relative_path + '/override_cycles.csv'))
@@ -298,17 +303,8 @@ def generate_schedule(for_how_many_days : int):
                     
                     # Check if there's a relevant room override, overwrite set temp if yes
                     relevant_room_overrides = [
-                        command
-                        for command
-                        in override_commands_for_rooms
-                        if 
-                        command['room_id'] == room # room matches
-                        and
-                        datetime.strptime(command['date']+'-'+command['hour_of_day'],'%d/%m/%Y-%H') # start of override period is
-                        < # before
-                        timepoint # iterated timepoint and iterated timepoint is
-                        < # before
-                        datetime.strptime(command['date']+'-'+command['hour_of_day'],'%d/%m/%Y-%H') + timedelta(hours=int(command['duration'])) # end of override period
+                        command for command in override_commands_for_rooms
+                        if command['room_id'] == room and command['start'] <= timepoint < command['end']
                     ]
 
                     relevant_room_overrides = sorted(relevant_room_overrides, key=lambda command: datetime_object_from_google_timestamp(command['google_timestamp']))
@@ -542,10 +538,9 @@ def update_valid_requests_on_firebase():
                 if str(room) == raw_entry[1]:
                     request_datetime = datetime.strptime(raw_entry[0], "%d/%m/%Y %H:%M:%S")
                     request_timestamp = request_datetime.strftime(settings['timestamp_format'])
-                    time_datetime = datetime.strptime(f"{raw_entry[2]}-{raw_entry[3]}", "%d/%m/%Y-%H")
-                    time_timestamp = time_datetime.strftime(settings['timestamp_format'])
+                    time_datetime = request_time(raw_entry[2], raw_entry[3])
                     if time_datetime.date() == digestion_day.date():
-                        time_timestamp = datetime.strptime(f"{raw_entry[2]}-{raw_entry[3]}", "%d/%m/%Y-%H").strftime(settings['timestamp_format'])
+                        time_timestamp = time_datetime.strftime(settings['timestamp_format'])
                         formatted_request = {
                             'timestamp': request_timestamp,
                             'time': time_timestamp,

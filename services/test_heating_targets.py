@@ -44,6 +44,7 @@ def scheduler_environment(requests=(), cycle_off=False, presence=False, baseline
         heating_config={'no_presence_offset': '1.5', 'heating_window': '5'},
         export_path_prefix='', local_scheduling_files_relative_path='mocked',
         request_temperature=TARGETS.request_temperature, warming_parameters=TARGETS.warming_parameters,
+        request_time=TARGETS.request_time, request_duration=TARGETS.request_duration,
         cycle_off_requests=TARGETS.cycle_off_requests, cycle_off_mode=TARGETS.cycle_off_mode,
         load_csv_to_2D_array=Mock(return_value=[]), read_request_rows=lambda *a: list(requests),
         select_subtable_from_table=lambda *a, **kw: [],
@@ -167,11 +168,23 @@ class FormTemperatureTests(unittest.TestCase):
             self.assertAlmostEqual(left, right, places=6)
         self.assertEqual(INTERPOLATION.interpolate_set_temperature(schedule, int(DAY), 14, 0), 14)
 
-    def test_dashboard_request_marker_contains_actual_temperature(self):
-        env = scheduler_environment(requests=[request(23.5)])
+    def test_fractional_room_requests_use_hourly_samples_and_span_midnight(self):
+        _, result = self.generate(requests=[
+            request(20, start=12.5, duration=1.5),
+            request(17, start=22.5, duration=10),
+        ])
+        requested = result['requested_temps']['1']
+        self.assertEqual(requested[DAY], {'12': 20, '13': 20, '22': 17, '23': 17})
+        self.assertEqual(requested[str(int(DAY) + 1)], {str(hour): 17 for hour in range(8)})
+
+    def test_dashboard_request_marker_contains_actual_temperature_and_start(self):
+        env = scheduler_environment(requests=[request(23.5, start=12.5, duration=1.5)])
         env['update_valid_requests_on_firebase']()
         env['ServiceException'].assert_not_called()
-        self.assertEqual(env['schedule_node'].write.call_args.args[0]['1'][0]['set_temp'], 23.5)
+        marker = env['schedule_node'].write.call_args.args[0]['1'][0]
+        self.assertEqual(marker['set_temp'], 23.5)
+        self.assertEqual(marker['time'], '2026-11-17-12-30-00')
+        self.assertEqual(marker['duration'], '1.5')
 
     def test_invalid_request_does_not_produce_nan_schedule(self):
         for value in ('nan', 'inf', '-inf', 'bad'):
@@ -385,6 +398,16 @@ class CycleFormParsingTests(unittest.TestCase):
         self.assertEqual(old['strong'], 0)
         self.assertEqual(new, {'cycle': '1', 'start': datetime(2026, 11, 18, 18),
                                'end': datetime(2026, 11, 20, 8), 'strong': 1})
+
+    def test_fractional_hours_work_with_duration_and_explicit_end(self):
+        rows = [self.headers,
+                ['stamp', '1', '18/11/2026', '22.5', '2.25'],
+                ['stamp', '2', '18/11/2026', '5,25', '', '18/11/2026', '8.5', '1']]
+        legacy, explicit = TARGETS.cycle_off_requests(rows)
+        self.assertEqual(legacy['start'], datetime(2026, 11, 18, 22, 30))
+        self.assertEqual(legacy['end'], datetime(2026, 11, 19, 0, 45))
+        self.assertEqual(explicit['start'], datetime(2026, 11, 18, 5, 15))
+        self.assertEqual(explicit['end'], datetime(2026, 11, 18, 8, 30))
 
     def test_new_end_fields_take_precedence_over_legacy_duration(self):
         rows = [self.headers, ['stamp', '1', '18/11/2026', '18', '500', '19/11/2026', '8', '0']]

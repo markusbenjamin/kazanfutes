@@ -13,6 +13,22 @@ def request_temperature(value):
     return temperature
 
 
+def request_time(day, hour, *, allow_end_of_day=False):
+    """Parse a spreadsheet date and a possibly fractional hour."""
+    hours = float(str(hour).replace(',', '.'))
+    if not (0 <= hours < 24 or (allow_end_of_day and hours == 24)):
+        raise ValueError('Invalid request hour')
+    return datetime.strptime(day, '%d/%m/%Y') + timedelta(hours=hours)
+
+
+def request_duration(hours):
+    """Parse a request duration expressed in hours."""
+    value = float(str(hours).replace(',', '.'))
+    if not math.isfinite(value):
+        raise ValueError('Invalid request duration')
+    return timedelta(hours=value)
+
+
 def warming_parameters(rows, controlled_rooms):
     if not rows or rows[0][0] != 'room_id':
         raise ValueError('Warming parameters require stable room_id keys')
@@ -74,20 +90,15 @@ def cycle_off_requests(rows):
     def at(row, key):
         index = positions[key]
         return str(row[index]).strip() if index is not None and index < len(row) else ''
-    def when(day, hour, end=False):
-        hour = int(hour)
-        if not 0 <= hour <= (24 if end else 23):
-            raise ValueError('Invalid cycle-off hour')
-        return datetime.strptime(day, '%d/%m/%Y') + timedelta(hours=hour)
     for row in rows[1:]:
         if not row or not any(str(value).strip() for value in row):
             continue
         cycle = at(row, 'cycle')
-        start = when(at(row, 'start_date'), at(row, 'start_hour'))
+        start = request_time(at(row, 'start_date'), at(row, 'start_hour'))
         if at(row, 'end_date') or at(row, 'end_hour'):
-            end = when(at(row, 'end_date'), at(row, 'end_hour'), end=True)
+            end = request_time(at(row, 'end_date'), at(row, 'end_hour'), allow_end_of_day=True)
         else:
-            end = start + timedelta(hours=int(at(row, 'duration')))
+            end = start + request_duration(at(row, 'duration'))
         strong = at(row, 'strong') or '0'
         if cycle not in ('1', '2', '3', '4') or end <= start or strong not in ('0', '1'):
             raise ValueError('Invalid timed cycle-off request')

@@ -22,6 +22,7 @@ import argparse
 
 from utils.project import *
 from utils.room_registry import request_marker_rows, room_measurement_rows
+from utils.heating_targets import request_time
 from utils.set_temperature import room_control_set_temperature
 from utils.water_temperature_formatter import format_cycle_water_temperatures
 from utils.boiler_power_formatter import format_boiler_power, format_boiler_commands
@@ -227,7 +228,7 @@ for digestion_day in digestion_days:
                     if str(room) == raw_entry[1]:
                         request_datetime = datetime.strptime(raw_entry[0], "%d/%m/%Y %H:%M:%S")
                         request_timestamp = request_datetime.strftime(settings['timestamp_format'])
-                        time_datetime = datetime.strptime(f"{raw_entry[2]}-{raw_entry[3]}", "%d/%m/%Y-%H")
+                        time_datetime = request_time(raw_entry[2], raw_entry[3])
                         time_timestamp = time_datetime.strftime(settings['timestamp_format'])
                         if time_datetime.date() == digestion_day.date():
                             formatted_entry = {
