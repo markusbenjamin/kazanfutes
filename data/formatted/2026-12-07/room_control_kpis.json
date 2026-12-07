@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "day": "2026-12-07",
-  "observed_until": "2026-12-07-12-25-13",
+  "observed_until": "2026-12-07-12-35-13",
   "tolerance_c": 0.5,
   "max_hold_seconds": 180,
   "max_sensor_age_seconds": 3600,
@@ -9,33 +9,33 @@
   "comfort_source": "observed_occupancy",
   "rooms": {
     "1": {
-      "valid_seconds": 43001.434771,
-      "heating_seconds": 178.04717385499646,
+      "valid_seconds": 43601.965948,
+      "heating_seconds": 181.04982973999614,
       "occupied_seconds": 0.0,
       "comfort_seconds": 0.0,
-      "absolute_error_on_kh": 0.29828612433051405,
-      "signed_error_on_kh": 0.29828612433051405,
+      "absolute_error_on_kh": 0.3016807936227219,
+      "signed_error_on_kh": 0.3016807936227219,
       "quadrant_seconds": {
         "below_on": 0.0,
-        "above_on": 178.04717385499646,
+        "above_on": 181.04982973999614,
         "below_off": 0.0,
-        "above_off": 42823.38759714581
+        "above_off": 43420.91611826086
       },
       "quadrant_error_kh": {
         "below_on": 0.0,
-        "above_on": 0.29828612433051405,
+        "above_on": 0.3016807936227219,
         "below_off": 0.0,
-        "above_off": 71.18142485288402
+        "above_off": 71.85696404203354
       },
-      "mae_on_c": 6.031154689736268,
-      "bias_on_c": 6.031154689736268,
+      "mae_on_c": 5.998629540836716,
+      "bias_on_c": 5.998629540836716,
       "comfort_pct": null,
-      "coverage_pct": 96.1711731412091
+      "coverage_pct": 96.22191533187672
     },
     "2": {
-      "valid_seconds": 44691.434771,
+      "valid_seconds": 45291.965948,
       "heating_seconds": 0.0,
-      "occupied_seconds": 7791.434771,
+      "occupied_seconds": 8391.965948,
       "comfort_seconds": 0.0,
       "absolute_error_on_kh": 0.0,
       "signed_error_on_kh": 0.0,
@@ -43,74 +43,74 @@
         "below_on": 0.0,
         "above_on": 0.0,
         "below_off": 0.0,
-        "above_off": 44691.434771
+        "above_off": 45291.965948
       },
       "quadrant_error_kh": {
         "below_on": 0.0,
         "above_on": 0.0,
         "below_off": 0.0,
-        "above_off": 71.85370228520594
+        "above_off": 72.3812353577448
       },
       "mae_on_c": null,
       "bias_on_c": null,
       "comfort_pct": 0.0,
-      "coverage_pct": 99.9507977856931
+      "coverage_pct": 99.9514498465545
     },
     "3": {
-      "valid_seconds": 44691.434771,
-      "heating_seconds": 4608.727816799994,
-      "occupied_seconds": 5338.434771,
+      "valid_seconds": 45291.965948,
+      "heating_seconds": 5125.5293531999905,
+      "occupied_seconds": 5938.965948,
       "comfort_seconds": 1004.0,
-      "absolute_error_on_kh": 1.6092959537777793,
-      "signed_error_on_kh": -1.3075669537777783,
+      "absolute_error_on_kh": 1.8964079184444467,
+      "signed_error_on_kh": -1.5946789184444456,
       "quadrant_seconds": {
-        "below_on": 3159.827816799999,
+        "below_on": 3676.6293532000013,
         "above_on": 175.92,
-        "below_off": 3496.6069542000005,
+        "below_off": 3580.3365947999982,
         "above_off": 29825.08000000053
       },
       "quadrant_error_kh": {
-        "below_on": 1.3976426760000007,
+        "below_on": 1.684754640666668,
         "above_on": 0.14038591666666736,
-        "below_off": 1.4444766412222192,
+        "below_off": 1.490993108222219,
         "above_off": 28.25673352777787
       },
-      "mae_on_c": 1.2570639152265273,
-      "bias_on_c": -1.0213753601245235,
-      "comfort_pct": 18.80701072632812,
-      "coverage_pct": 99.9507977856931
+      "mae_on_c": 1.3319733506428375,
+      "bias_on_c": -1.1200490155842846,
+      "comfort_pct": 16.905299824763365,
+      "coverage_pct": 99.9514498465545
     },
     "4": {
-      "valid_seconds": 44691.434771,
-      "heating_seconds": 19469.68390305994,
-      "occupied_seconds": 4979.434771,
+      "valid_seconds": 45104.0,
+      "heating_seconds": 19829.09999999995,
+      "occupied_seconds": 5392.0,
       "comfort_seconds": 58.0,
-      "absolute_error_on_kh": 3.5920953171766725,
-      "signed_error_on_kh": -1.7038088727322251,
+      "absolute_error_on_kh": 3.6519980000000074,
+      "signed_error_on_kh": -1.7637115555555594,
       "quadrant_seconds": {
-        "below_on": 7539.633903059998,
+        "below_on": 7899.049999999999,
         "above_on": 4062.560000000011,
-        "below_off": 2111.8008679399886,
+        "below_off": 2164.9499999999884,
         "above_off": 17243.440000000028
       },
       "quadrant_error_kh": {
-        "below_on": 2.045657872732224,
+        "below_on": 2.105560555555559,
         "above_on": 0.7941943333333326,
-        "below_off": 0.6135812557677778,
+        "below_off": 0.6224394444444447,
         "above_off": 5.864677888888909
       },
-      "mae_on_c": 0.6641886538180337,
-      "bias_on_c": -0.31503911272396207,
-      "comfort_pct": 1.1647908380643792,
-      "coverage_pct": 99.9507977856931
+      "mae_on_c": 0.6630251902506951,
+      "bias_on_c": -0.32020422510351093,
+      "comfort_pct": 1.07566765578635,
+      "coverage_pct": 99.53664186392129
     },
     "5": {
-      "valid_seconds": 44691.434771,
-      "heating_seconds": 17995.944779009944,
+      "valid_seconds": 45291.965948,
+      "heating_seconds": 18186.60978439995,
       "occupied_seconds": 0.0,
       "comfort_seconds": 0.0,
-      "absolute_error_on_kh": 2.877970411755794,
-      "signed_error_on_kh": -2.604573810466457,
+      "absolute_error_on_kh": 2.882207411875568,
+      "signed_error_on_kh": -2.6003368103466826,
       "quadrant_seconds": {
         "below_on": 5918.969999999998,
         "above_on": 400.09999999999945,
@@ -123,64 +123,64 @@
         "below_off": 0.7505463888888878,
         "above_off": 8.529013416666656
       },
-      "mae_on_c": 0.5757237871948425,
-      "bias_on_c": -0.5210321454539991,
+      "mae_on_c": 0.5705267120017218,
+      "bias_on_c": -0.5147310371874745,
       "comfort_pct": null,
-      "coverage_pct": 99.9507977856931
+      "coverage_pct": 99.9514498465545
     },
     "6": {
-      "valid_seconds": 44691.434771,
-      "heating_seconds": 805.8147816799953,
+      "valid_seconds": 45291.965948,
+      "heating_seconds": 853.8572758399961,
       "occupied_seconds": 0.0,
       "comfort_seconds": 0.0,
-      "absolute_error_on_kh": 0.08549498180666694,
-      "signed_error_on_kh": 0.08549498180666694,
+      "absolute_error_on_kh": 0.09878177384266698,
+      "signed_error_on_kh": 0.09878177384266698,
       "quadrant_seconds": {
         "below_on": 0.0,
-        "above_on": 179.14999999999895,
+        "above_on": 212.90727583999916,
         "below_off": 0.0,
-        "above_off": 20093.849999999962
+        "above_off": 20482.058672159925
       },
       "quadrant_error_kh": {
         "below_on": 0.0,
-        "above_on": 0.04816811111111131,
+        "above_on": 0.060264468287111364,
         "below_off": 0.0,
-        "above_off": 5.477287444444424
+        "above_off": 5.616395551968418
       },
-      "mae_on_c": 0.38195121447428,
-      "bias_on_c": 0.38195121447428,
+      "mae_on_c": 0.4164798917755425,
+      "bias_on_c": 0.4164798917755425,
       "comfort_pct": null,
-      "coverage_pct": 99.9507977856931
+      "coverage_pct": 99.9514498465545
     },
     "7": {
-      "valid_seconds": 42874.434771,
-      "heating_seconds": 5459.89868473999,
-      "occupied_seconds": 9994.434771,
+      "valid_seconds": 43474.965948,
+      "heating_seconds": 6027.287650599984,
+      "occupied_seconds": 10306.0,
       "comfort_seconds": 719.0,
-      "absolute_error_on_kh": 1.610223432145503,
-      "signed_error_on_kh": -1.561073654367723,
+      "absolute_error_on_kh": 1.747342432228335,
+      "signed_error_on_kh": -1.6981926544505552,
       "quadrant_seconds": {
-        "below_on": 3692.0386847400023,
+        "below_on": 4259.427650600003,
         "above_on": 20.799999999999997,
-        "below_off": 3456.3960862600006,
+        "below_off": 3489.5382974,
         "above_off": 12569.199999999939
       },
       "quadrant_error_kh": {
-        "below_on": 1.536337793256613,
+        "below_on": 1.673456793339445,
         "above_on": 0.0066400555555555536,
-        "below_off": 1.7045200541794987,
+        "below_off": 1.7125294218716651,
         "above_off": 2.767409944444433
       },
-      "mae_on_c": 1.0617054803462647,
-      "bias_on_c": -1.029298432117597,
-      "comfort_pct": 7.194003627761532,
-      "coverage_pct": 95.88714217680112
+      "mae_on_c": 1.043658959166455,
+      "bias_on_c": -1.0143026034958582,
+      "comfort_pct": 6.9765185328934605,
+      "coverage_pct": 95.94164853698672
     },
     "8": {
-      "valid_seconds": 44691.434771,
+      "valid_seconds": 45291.965948,
       "heating_seconds": 4808.0,
-      "occupied_seconds": 713.0,
-      "comfort_seconds": 0.0,
+      "occupied_seconds": 764.0,
+      "comfort_seconds": 51.0,
       "absolute_error_on_kh": 1.5115055555555559,
       "signed_error_on_kh": 0.31666111111110756,
       "quadrant_seconds": {
@@ -197,11 +197,11 @@
       },
       "mae_on_c": 1.1317429284525793,
       "bias_on_c": 0.23710066555740167,
-      "comfort_pct": 0.0,
-      "coverage_pct": 99.9507977856931
+      "comfort_pct": 6.675392670157068,
+      "coverage_pct": 99.9514498465545
     },
     "9": {
-      "valid_seconds": 44691.434771,
+      "valid_seconds": 45291.965948,
       "heating_seconds": 4808.0,
       "occupied_seconds": 0.0,
       "comfort_seconds": 0.0,
@@ -211,45 +211,45 @@
         "below_on": 0.0,
         "above_on": 4808.0,
         "below_off": 0.0,
-        "above_off": 39883.434771
+        "above_off": 40483.965948
       },
       "quadrant_error_kh": {
         "below_on": 0.0,
         "above_on": 8.158188888888887,
         "below_off": 0.0,
-        "above_off": 68.92119684055525
+        "above_off": 69.92208213555516
       },
       "mae_on_c": 6.108460898502494,
       "bias_on_c": 6.108460898502494,
       "comfort_pct": null,
-      "coverage_pct": 99.9507977856931
+      "coverage_pct": 99.9514498465545
     },
     "10": {
-      "valid_seconds": 44691.434771,
-      "heating_seconds": 1261.434771,
+      "valid_seconds": 45291.965948,
+      "heating_seconds": 1861.965948,
       "occupied_seconds": 0.0,
       "comfort_seconds": 0.0,
-      "absolute_error_on_kh": 0.07007970949999985,
-      "signed_error_on_kh": -0.07007970949999985,
+      "absolute_error_on_kh": 0.11236272863333313,
+      "signed_error_on_kh": -0.08752616025555529,
       "quadrant_seconds": {
         "below_on": 0.0,
-        "above_on": 0.0,
+        "above_on": 62.965948,
         "below_off": 0.0,
         "above_off": 43205.0
       },
       "quadrant_error_kh": {
         "below_on": 0.0,
-        "above_on": 0.0,
+        "above_on": 0.012418284188888903,
         "below_off": 0.0,
         "above_off": 80.4443722222223
       },
-      "mae_on_c": 0.19999999999999957,
-      "bias_on_c": -0.19999999999999957,
+      "mae_on_c": 0.21724662769181818,
+      "bias_on_c": -0.16922660549106833,
       "comfort_pct": null,
-      "coverage_pct": 99.9507977856931
+      "coverage_pct": 99.9514498465545
     },
     "12": {
-      "valid_seconds": 44691.434771,
+      "valid_seconds": 45291.965948,
       "heating_seconds": 1010.089999999997,
       "occupied_seconds": 0.0,
       "comfort_seconds": 0.0,
@@ -270,13 +270,13 @@
       "mae_on_c": 1.1594664831846715,
       "bias_on_c": 1.1594664831846715,
       "comfort_pct": null,
-      "coverage_pct": 99.9507977856931
+      "coverage_pct": 99.9514498465545
     },
     "13": {
-      "valid_seconds": 40945.434771,
+      "valid_seconds": 41545.965948,
       "heating_seconds": 0.0,
-      "occupied_seconds": 3061.434771,
-      "comfort_seconds": 2943.434771,
+      "occupied_seconds": 3661.965948,
+      "comfort_seconds": 3543.965948,
       "absolute_error_on_kh": 0.0,
       "signed_error_on_kh": 0.0,
       "quadrant_seconds": {
@@ -293,8 +293,8 @@
       },
       "mae_on_c": null,
       "bias_on_c": null,
-      "comfort_pct": 96.14559809936908,
-      "coverage_pct": 91.57300256780132
+      "comfort_pct": 96.7776871310219,
+      "coverage_pct": 91.68468280987815
     }
   }
 }
