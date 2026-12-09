@@ -1767,7 +1767,7 @@ function updateGeneralInfobox(info) {
                 );
             } else {
                 let lastRequestLine1 = "Utolsó kérés:";
-                let lastRequestLine2 = "- " + info.lastRequest.hourStamp + ", " + info.lastRequest.origin + ", " + info.lastRequest.target + ".";
+                let lastRequestLine2 = "- " + info.lastRequest.hourStamp + ", " + info.lastRequest.target + ".";
                 lines.push(
                     {
                         lineXOffset: 0,
@@ -1782,12 +1782,12 @@ function updateGeneralInfobox(info) {
                 );
             }
         } else {
-            let lastRequestLine = "Utolsó kérés: " + info.lastRequest.hourStamp + ", " + info.lastRequest.origin + ", " + info.lastRequest.target + ".";
+            let lastRequestLine = "Utolsó kérés: " + info.lastRequest.hourStamp + ", " + info.lastRequest.target + ".";
             if (info.lastRequest.granularity == "órája" && info.lastRequest.timeSince > getFractionalHourOfDay()) {
                 lastRequestLine = "Ma még nem érkezett kérés.";
             }
             if (lastRequestLine.length > 36) {
-                lastRequestLine = "Utolsó kérés: " + info.lastRequest.hourStamp + ", " + info.lastRequest.origin + ", " + (roomAbbreviations[info.lastRequest.target] || info.lastRequest.target) + ".";
+                lastRequestLine = "Utolsó kérés: " + info.lastRequest.hourStamp + ", " + (roomAbbreviations[info.lastRequest.target] || info.lastRequest.target) + ".";
             }
             lines.push(
                 {
@@ -2235,6 +2235,16 @@ function drawRoomInfo(roomNum) {//IN DEVELOPMENT
         .raise();
 }
 
+function gasPlotRange(readings) {
+    const values = (Array.isArray(readings) ? readings : []).filter(row =>
+        Number.isFinite(row?.h_of_day_frac) && row.h_of_day_frac >= 0 && row.h_of_day_frac <= 24
+        && Number.isFinite(row.burn_rate_in_m3_per_h) && row.burn_rate_in_m3_per_h >= 0)
+        .map(row => row.burn_rate_in_m3_per_h);
+    if (!values.some(value => value > 10)) return {range:[0,10],ticks:d3.range(0,11,1)};
+    const {range,tickStep} = positivePlotRange(values);
+    return {range,ticks:d3.range(0,range[1]+tickStep/2,tickStep)};
+}
+
 function drawMainGraph(graphData = null) {
     if (typeof cacheDashboardPlotLanguage === 'function') cacheDashboardPlotLanguage(graphData, mainGraphSetting);
     const changed = beginMainPlotLoading(mainGraphSetting);
@@ -2294,7 +2304,8 @@ function drawMainGraph(graphData = null) {
                     drawRadiatorPlot(graphData, mainGraphSetting);
                     break;
                 case "gas_usage":
-                    range = [0, 10];
+                    const gasScale = gasPlotRange(graphData.gas_usage);
+                    range = gasScale.range;
 
                     let heatingPeriodsForAllCycles = []
                     for (let cycleNum = 1; cycleNum < 5; cycleNum++) {
@@ -2320,8 +2331,8 @@ function drawMainGraph(graphData = null) {
                         {
                             parentId: "graph",
                             smoothing: { bottom: 0, left: 0 },
-                            domain: { bottom: [0, 24], left: range },
-                            tickVals: { bottom: false, left: [...Array(11).keys()] },
+                            domain: { bottom: [0, 24], left: range, niceLeft: false },
+                            tickVals: { bottom: false, left: gasScale.ticks },
                             dataKeys: { bottom: "h_of_day_frac", left: "burn_rate_in_m3_per_h" },
                             axesLabel: { bottom: "óra", left: "ráta (m³/h)" },
                             plotLabel: (mainGraphSetting.day === dayStamp() ? 'mai' : 'napi') + " gázfogyasztás",
@@ -2333,8 +2344,8 @@ function drawMainGraph(graphData = null) {
                         {
                             parentId: "graph",
                             smoothing: { bottom: 0, left: 25 },
-                            domain: { bottom: [0, 24], left: range },
-                            tickVals: { bottom: false, left: [...Array(10).keys()] },
+                            domain: { bottom: [0, 24], left: range, niceLeft: false },
+                            tickVals: { bottom: false, left: gasScale.ticks },
                             dataKeys: { bottom: "h_of_day_frac", left: "burn_rate_in_m3_per_h" },
                             background: { show: false },
                             plotStyle: { joined: true, col: "rgb(0, 0, 0)", thickness: "2", startCap: true, endCap: true },
