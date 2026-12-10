@@ -288,7 +288,7 @@ def policy_for(device: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]
 
 
 def trv_placement(setup: dict[str, Any], resource_ids: Iterable[str]) -> str:
-    """Resolve physical rooms by setup TRV IDs, never by deCONZ display names."""
+    """Resolve TRV IDs using the effective setup and authoritative registry names."""
     resource_ids = {str(value) for value in resource_ids}
     placements = []
     for room_id, room in setup.get("rooms", {}).items():
@@ -306,7 +306,7 @@ def trv_placement(setup: dict[str, Any], resource_ids: Iterable[str]) -> str:
             placements.append(f"{room.get('name') or room_id} (TRV {', '.join(matches)})")
     if placements:
         return "; ".join(placements)
-    return "Unassigned in system/setup.json" + (
+    return "Unassigned in room configuration" + (
         f" (TRV {', '.join(sorted(resource_ids))})" if resource_ids else ""
     )
 
