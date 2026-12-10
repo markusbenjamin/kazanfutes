@@ -257,7 +257,7 @@ def _scaled(value: Any) -> float | None:
 
 
 def collect_deconz(config: dict[str, Any]) -> list[dict[str, Any]]:
-    setup = read_json(os.path.join(get_project_root(), "system/setup.json"), {})
+    setup = get_system_setup()
     session, error = _safe(read_deconz_state)
     if error:
         return [{
