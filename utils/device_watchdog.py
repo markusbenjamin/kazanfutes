@@ -287,6 +287,30 @@ def policy_for(device: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]
     return profile
 
 
+def trv_placement(setup: dict[str, Any], resource_ids: Iterable[str]) -> str:
+    """Resolve physical rooms by setup TRV IDs, never by deCONZ display names."""
+    resource_ids = {str(value) for value in resource_ids}
+    placements = []
+    for room_id, room in setup.get("rooms", {}).items():
+        assigned = room.get("thermostats")
+        if isinstance(assigned, bool) or assigned is None:
+            continue
+        if isinstance(assigned, str):
+            assigned = assigned.split(";")
+        elif isinstance(assigned, int):
+            assigned = [assigned]
+        if not isinstance(assigned, (list, tuple)):
+            continue
+        matches = sorted(resource_ids.intersection(str(value).strip() for value in assigned))
+        if matches:
+            placements.append(f"{room.get('name') or room_id} (TRV {', '.join(matches)})")
+    if placements:
+        return "; ".join(placements)
+    return "Unassigned in system/setup.json" + (
+        f" (TRV {', '.join(sorted(resource_ids))})" if resource_ids else ""
+    )
+
+
 def hardware_type_for(device: dict[str, Any]) -> str:
     """Return a short user-facing hardware descriptor for tables and email."""
     explicit = device.get("hardware_type") or (device.get("facts", {}) or {}).get("hardware_type")
@@ -326,6 +350,7 @@ def issue(
         "device_name": device.get("name", device["device_id"]),
         "category": device.get("category", "unknown"),
         "hardware_type": hardware_type_for(device),
+        "placement": device.get("placement"),
         "kind": kind,
         "class": severity or policy.get("class", "revision"),
         "message": message,
@@ -567,7 +592,7 @@ def update_incidents(
         if not (device.get("facts", {}) or {}).get("manual_only"):
             state["known_devices"][device["device_id"]] = {
                 key: copy.deepcopy(device.get(key))
-                for key in ("device_id", "name", "category", "profile", "hardware_type", "dependencies")
+                for key in ("device_id", "name", "category", "profile", "hardware_type", "dependencies", "placement")
             }
             state["known_devices"][device["device_id"]]["facts"] = {
                 "heating_on": device.get("facts", {}).get("heating_on"),
@@ -615,6 +640,7 @@ def update_incidents(
                 "class": candidate["class"],
                 "hardware_type": candidate["hardware_type"],
                 "device_name": candidate["device_name"],
+                "placement": candidate.get("placement"),
             })
             continue
         tracker = pending.get(incident_id, {"runs": 0, "first_seen_at": now_iso(now)})
@@ -767,7 +793,10 @@ def render_grouped_report(incidents: dict[str, Any], title: str = "ACTIVE DEVICE
         severity = "CRITICAL" if any(entry.get("class") == "critical" for entry in ordered) else "REVISION"
         name = first.get("device_name", first.get("device_id", "unknown"))
         hardware_type = first.get("hardware_type", first.get("category", "unknown"))
-        lines.extend(["", f"{severity} — {name}", f"Type: {hardware_type}", "Issues:"])
+        lines.extend(["", f"{severity} — {name}", f"Type: {hardware_type}"])
+        if first.get("placement"):
+            lines.append(f"Placement: {first['placement']}")
+        lines.append("Issues:")
         for entry in ordered:
             kind = str(entry.get("kind", "issue")).replace("_", " ").capitalize()
             lines.append(f"  - {kind}: {entry.get('message', '')}")
@@ -813,7 +842,10 @@ def render_resolution_report(incidents: dict[str, Any], now: datetime) -> str:
         first = group[0]
         name = first.get("device_name", first.get("device_id", "unknown"))
         hardware_type = first.get("hardware_type", first.get("category", "unknown"))
-        lines.extend(["", str(name), f"Type: {hardware_type}", "Resolved conditions:"])
+        lines.extend(["", str(name), f"Type: {hardware_type}"])
+        if first.get("placement"):
+            lines.append(f"Placement: {first['placement']}")
+        lines.append("Resolved conditions:")
         for entry in sorted(group, key=lambda item: str(item.get("kind", ""))):
             kind = str(entry.get("kind", "issue")).replace("_", " ").capitalize()
             solved_at = parse_time(entry.get("solved_at"))
@@ -949,6 +981,7 @@ def digest_incident_changes(
                 "hardware_type": prior.get(
                     "hardware_type", known.get("hardware_type", known.get("category", "unknown"))
                 ),
+                "placement": prior.get("placement") or known.get("placement"),
                 "change": "resolved",
             })
     return changes
@@ -983,6 +1016,8 @@ def build_digest(
             name = first.get("device_name", first.get("device_id", "unknown"))
             hardware_type = first.get("hardware_type", first.get("category", "unknown"))
             lines.extend(["", f"{severity} — {name}", f"Type: {hardware_type}"])
+            if first.get("placement"):
+                lines.append(f"Placement: {first['placement']}")
             for item in ordered:
                 kind = str(item.get("kind", "issue")).replace("_", " ").capitalize()
                 detail = f": {item.get('message', '')}" if item.get("message") and change_type == "added" else ""
