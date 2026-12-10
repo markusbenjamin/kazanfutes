@@ -36,6 +36,8 @@ const DASHBOARD_ENGLISH = {
     'alap': 'basic', 'részletes': 'details', 'analitika': 'analytics', 'Grafikon nézete': 'Chart view',
     'grafikon választása': 'chart selection', 'kazán': 'boiler', 'szobák': 'rooms',
     'kazán részletes adatok': 'boiler details', 'kazán analitika': 'boiler analytics',
+    'villamos telj.': 'electrical power', '1. kazán': 'boiler 1', '2. kazán': 'boiler 2',
+    'Beküldve:': 'Submitted:', 'Kezdés:': 'From:', 'Vége:': 'To:', 'Kért hőmérséklet:': 'Set temperature:',
     'fázissík': 'phase plane', 'statisztika': 'statistics', 'napi hiba': 'daily error',
     'jelenlét': 'occupied', 'üres': 'unoccupied', 'össz': 'all',
     'hőm.': 'temp.', 'páratart.': 'humidity', 'jelenl.': 'occupancy',

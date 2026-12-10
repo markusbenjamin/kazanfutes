@@ -2,15 +2,17 @@
 const BOILER_METRICS = {
     demand: {label: 'instant hőigény', key: 'demand_kw', axis: 'hőigény (kW)', unit: ' kW', color: 'rgb(230,130,0)'},
     delivery: {label: 'leadott fűtőtelj.', key: 'demand_kw', axis: 'fűtőteljesítmény (kW)', unit: ' kW', color: 'rgb(200,0,0)', tooltip: 'leadott fűtőtelj.'},
-    temperature: {label: 'átlagos fűtővíz hőm.', key: 'water_temp', axis: '°C', unit: '°C', color: 'rgb(200,0,0)'}
+    temperature: {label: 'átlagos fűtővíz hőm.', key: 'water_temp', axis: '°C', unit: '°C', color: 'rgb(200,0,0)'},
+    electrical: {label: 'villamos telj.', key: 'power_w', axis: 'teljesítmény (W)', unit: ' W', color: 'rgb(0,0,0)'}
 };
 let boilerMetricSelection = 'demand';
 
 function createBoilerMetricPlotSetting(day = dayStamp(), metric = boilerMetricSelection) {
     if (!BOILER_METRICS[metric]) metric = 'demand';
-    return {title: 'boiler_metrics', day, metric, conditionals: [],
-        types: ['heating_state', ...(metric === 'demand' ? ['heating_demand'] : [1,2,3,4].map(cycle =>
-            'cycle_' + cycle + (metric === 'delivery' ? '_heat_delivery' : '_water_temps')))]};
+    const types = metric === 'demand' ? ['heating_demand']
+        : metric === 'electrical' ? [...BOILER_POWER_DISPLAYS.map(display => display.source + '_power'),'boiler_commands']
+        : [1,2,3,4].map(cycle => 'cycle_' + cycle + (metric === 'delivery' ? '_heat_delivery' : '_water_temps'));
+    return {title: 'boiler_metrics', day, metric, conditionals: [], types: ['heating_state',...types]};
 }
 
 function openBoilerMetricPlot(event, elementId) {
@@ -98,6 +100,7 @@ function boilerDeliveredPower(data) {
 }
 
 function drawBoilerMetricPlot(data, setting) {
+    if (setting.metric === 'electrical') return drawBoilerElectricalMetricPlot(data,setting);
     const metric = BOILER_METRICS[setting.metric];
     const isTemperature = setting.metric === 'temperature';
     const end = setting.day === dayStamp() ? getFractionalHourOfDay() : 24;
@@ -132,11 +135,7 @@ function drawBoilerMetricPlot(data, setting) {
         rects: {when: 'before', list: boilerHeatingPeriodRects(data.heating_state, setting.day, range)},
         plotLabelTabs: isTemperature ? boilerMetricTabs(setting) : false,
         plotDateNavigation: {day: setting.day, onDayChange: navigateMainPlotDay}});
-    const labelScale = isMobile ? 1.8 : 1;
-    area.plotElement.append('text').attr('class', 'boiler-details-title')
-        .attr('x', area.plotDims.w / 2).attr('y', (isTemperature ? -12.25 : -21.25) * labelScale)
-        .style('text-anchor', 'middle').style('font-family', dashboardFont).style('font-size', 7 * labelScale + 'px')
-        .text(dashboardText('kazán részletes adatok'));
+    const labelScale = drawBoilerDetailsHeading(area,isTemperature);
     if (!isTemperature) {
         drawPlotTitleSelector(area.plotElement.append('g').attr('transform', `translate(0,${-9 * labelScale})`), area.plotDims, boilerMetricTabs(setting), 7 * labelScale);
         drawBoilerDemandBars(area, readings, {...metric, unit: 'kW', precision: 2}, range, end);
@@ -152,8 +151,38 @@ function drawBoilerMetricPlot(data, setting) {
     }));
 }
 
+function drawBoilerDetailsHeading(area, isTemperature = false) {
+    const labelScale = isMobile ? 1.8 : 1;
+    area.plotElement.append('text').attr('class', 'boiler-details-title')
+        .attr('x', area.plotDims.w / 2).attr('y', (isTemperature ? -12.25 : -21.25) * labelScale)
+        .style('text-anchor', 'middle').style('font-family', dashboardFont).style('font-size', 7 * labelScale + 'px')
+        .text(dashboardText('kazán részletes adatok'));
+    return labelScale;
+}
+
+function drawBoilerElectricalMetricPlot(data, setting) {
+    const colors = ['rgb(28,3,252)','rgb(230,130,0)'];
+    const curves = BOILER_POWER_DISPLAYS.map((display,index) => ({...display,color:colors[index],
+        segments:splitBoilerPowerSegments(data[display.source + '_power'] || [])}));
+    const values = curves.flatMap(curve => curve.segments.flat().map(row => row.power_w));
+    const {range,tickStep} = positivePlotRange(values);
+    const common = {parentId:'graph', margins:{top:.21,right:.03,bottom:.15,left:.1},
+        domain:{bottom:[0,24],left:range},dataKeys:{bottom:'h_of_day_frac',left:'power_w'},
+        axesLabel:{bottom:'óra',left:'teljesítmény (W)'},
+        tickVals:{left:d3.range(range[0],range[1]+tickStep/2,tickStep)},
+        smoothing:{bottom:0,left:0},segment:{do:false},plotLabel:'',curveEndText:{show:false},
+        plotStyle:boilerElectricalPowerPlotStyle()};
+    const area = drawPlot([], {...common,emptyMessage:values.length ? '' : 'Az adott napra nincs adat.',
+        rects:{when:'before',list:boilerCommandPeriods(data.boiler_commands || [],range[0],range[1])},
+        plotDateNavigation:{day:setting.day,onDayChange:navigateMainPlotDay}});
+    const labelScale = drawBoilerDetailsHeading(area);
+    drawPlotTitleSelector(area.plotElement.append('g').attr('transform',`translate(0,${-9*labelScale})`),
+        area.plotDims,boilerMetricTabs(setting),7*labelScale);
+    curves.forEach(curve => drawBoilerPowerCurves(curve.segments,common,curve.color,curve.number + '. kazán'));
+}
+
 function boilerMetricTabs(setting) {
-    return {prefix: '', columns: 3, selected: setting.metric,
+    return {prefix: '', columns: 4, selected: setting.metric,
         choices: Object.entries(BOILER_METRICS).map(([key, value]) => ({key, label: value.label, color: value.color})),
         onSelect: selectBoilerMetricPlot};
 }
