@@ -2,9 +2,14 @@
 
 Ctrl+click the boiler body (or select `részletes` on touch) opens a daily
 selector headed `kazán részletes adatok`, with `instant hőigény`,
-`leadott fűtőtelj.` and `átlagos fűtővíz hőm.`. Ordinary hover still shows cycle
+`leadott fűtőtelj.`, `átlagos fűtővíz hőm.` and `villamos telj.`. Ordinary hover still shows cycle
 switching; Alt+click / `analitika` still shows the energy KPI. Metric selection
 is remembered and date navigation preserves it.
+The electrical option overlays both existing boiler-plug power streams on one
+watt axis: plug 1 blue, plug 2 orange. It shares the standalone plots' thin
+step-after renderer, endpoint values and executed boiler-command shading.
+Curve tooltips identify the boilers; either curve works if the other plug has
+no data. Existing live endpoints and replay clipping apply without new logging.
 These views use the gas plot's pale-red cycle-on background, including stacked
 shading where multiple cycles are on. The same period extractor is used;
 current open periods end at now, historical ones at midnight. Shading is drawn

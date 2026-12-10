@@ -1064,19 +1064,21 @@ function drawPlot(plotData, userOptions) {
         function drawMarkers() {
             ops.markers.list.forEach(marker => {
                 let markerElement = plotElement.append("line")
-                    .attr("x1", bottomScale(marker.pos ? marker.pos : marker.x1))
+                    .attr("x1", bottomScale(marker.pos ?? marker.x1))
                     .attr("y1", leftScale(ops.domain.left[0]))
-                    .attr("x2", bottomScale(marker.pos ? marker.pos : marker.x2))
+                    .attr("x2", bottomScale(marker.pos ?? marker.x2))
                     .attr("y2", leftScale(marker.h))
                     .attr("stroke", ops.markers.col)
                     .attr("stroke-width", ops.markers.thickness);
                 if (ops.markers.dashed) { markerElement.attr("stroke-dasharray", ops.markers.dashing); }
+                if (marker.tooltip) bindPlotCurveTooltip(markerElement,marker.tooltip,isMobile ? 7*mobileViewScaler : 7);
                 if (ops.markers.endCap) {
-                    plotElement.append("circle")
-                        .attr("cx", bottomScale(marker.pos ? marker.pos : marker.x2))
+                    const markerCap = plotElement.append("circle")
+                        .attr("cx", bottomScale(marker.pos ?? marker.x2))
                         .attr("cy", leftScale(marker.h))
                         .attr("r", ops.markers.thickness * ops.markers.endCapSize)
                         .attr("fill", ops.markers.col);
+                    if (marker.tooltip) bindPlotCurveTooltip(markerCap,marker.tooltip,isMobile ? 7*mobileViewScaler : 7,false);
                 }
             });
         }
@@ -2235,6 +2237,21 @@ function drawRoomInfo(roomNum) {//IN DEVELOPMENT
         .raise();
 }
 
+function createRoomRequestMarker(request) {
+    const start = livePlotDate(request?.time), submitted = livePlotDate(request?.timestamp);
+    const numeric = value => typeof value === 'number' ? value
+        : typeof value === 'string' && value.trim() ? Number(value.replace(',','.')) : NaN;
+    const temperature = numeric(request?.set_temp), duration = numeric(request?.duration);
+    if (!start || !Number.isFinite(temperature)) return null;
+    const until = Number.isFinite(duration) && duration >= 0 ? new Date(start.getTime()+duration*3600000) : null;
+    const format = (date, seconds = false) => date && Number.isFinite(date.getTime())
+        ? livePlotStamp(date).slice(0,10) + ' ' + livePlotStamp(date).slice(11,seconds ? 19 : 16).replace(/-/g,':') : '—';
+    return {pos:getFractionalHourOfDay(start),h:temperature,
+        tooltip:[dashboardText('Beküldve:') + ' ' + format(submitted,true),
+            dashboardText('Kezdés:') + ' ' + format(start),dashboardText('Vége:') + ' ' + format(until),
+            dashboardText('Kért hőmérséklet:') + ' ' + temperature + ' °C'].join('\n')};
+}
+
 function gasPlotRange(readings) {
     const values = (Array.isArray(readings) ? readings : []).filter(row =>
         Number.isFinite(row?.h_of_day_frac) && row.h_of_day_frac >= 0 && row.h_of_day_frac <= 24
@@ -2475,20 +2492,8 @@ function drawMainGraph(graphData = null) {
                             roomOverrides = requestLists[mainGraphSetting.roomNumToPlot];
                             if (roomOverrides) {
                                 roomOverrides.forEach(request => {
-                                    if (getUnixDay() == getUnixDay(dateFromTimestamp(request.time)) && getUnixDay() == getUnixDay(dateFromTimestamp(request.timestamp))) {
-                                        requestMarkers.push({
-                                            //x1: getFractionalHourOfDay(dateFromTimestamp(request.timestamp)),
-                                            //x2: getFractionalHourOfDay(dateFromTimestamp(request.time)),
-                                            pos: getFractionalHourOfDay(dateFromTimestamp(request.time)),
-                                            h: parseInt(request.set_temp)
-                                        })
-                                    }
-                                    else if (getUnixDay() == getUnixDay(dateFromTimestamp(request.time))) {
-                                        requestMarkers.push({
-                                            pos: getFractionalHourOfDay(dateFromTimestamp(request.time)),
-                                            h: parseInt(request.set_temp)
-                                        })
-                                    }
+                                    const marker = createRoomRequestMarker(request);
+                                    if (marker && getUnixDay() == getUnixDay(dateFromTimestamp(request.time))) requestMarkers.push(marker);
                                 });
                             }
                         }

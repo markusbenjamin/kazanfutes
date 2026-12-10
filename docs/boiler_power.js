@@ -89,6 +89,22 @@ function boilerCommandPeriods(commands, lower, upper) {
     return periods;
 }
 
+function boilerElectricalPowerPlotStyle() {
+    return {...electricalPowerPlotStyle(), thickness: '.5'};
+}
+
+function drawBoilerPowerCurves(segments, common, color = common.plotStyle.col, tooltip = '') {
+    segments.forEach((segment, index) => {
+        const last = index === segments.length - 1;
+        drawPlot(segment, { ...common,
+            background: { show: false }, axes: { left: false, bottom: false }, plotLabel: '', showLockLabel: false,
+            plotStyle: {...common.plotStyle, col: color}, curveTooltip: tooltip,
+            curveEndText: { show: last, fontSize: 6, text: Math.round(segment.at(-1).power_w) + ' W',
+                col: color, xOffset: 3, yOffset: 1.75 }
+        });
+    });
+}
+
 function drawBoilerPowerPlot(data, setting) {
     const readings = data[setting.boilerSource + '_power'] || [];
     const segments = splitBoilerPowerSegments(readings);
@@ -101,16 +117,9 @@ function drawBoilerPowerPlot(data, setting) {
         dataKeys: { bottom: 'h_of_day_frac', left: 'power_w' },
         axesLabel: { bottom: 'óra', left: 'teljesítmény (W)' },
         tickVals: { left: d3.range(range[0], range[1] + tickStep / 2, tickStep) },
-        plotStyle: {...electricalPowerPlotStyle(), thickness: '.5'}, segment: { do: false }, curveEndText: { show: false },
+        plotStyle: boilerElectricalPowerPlotStyle(), segment: { do: false }, curveEndText: { show: false },
         plotLabel: setting.boilerNumber + '. kazán ' + (setting.day === dayStamp() ? 'mai' : 'napi') + ' villamos teljesítménye'
     };
     drawPlot([], { ...common, rects: { when: 'before', list: boilerCommandPeriods(data.boiler_commands || [], range[0], range[1]) } });
-    segments.forEach((segment, index) => {
-        const last = index === segments.length - 1;
-        drawPlot(segment, { ...common,
-            background: { show: false }, axes: { left: false, bottom: false }, plotLabel: '', showLockLabel: false,
-            curveEndText: { show: last, fontSize: 6, text: Math.round(segment.at(-1).power_w) + ' W',
-                col: common.plotStyle.col, xOffset: 3, yOffset: 1.75 }
-        });
-    });
+    drawBoilerPowerCurves(segments, common);
 }

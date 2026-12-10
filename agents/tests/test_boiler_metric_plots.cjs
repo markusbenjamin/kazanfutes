@@ -10,7 +10,7 @@ const context = require('./dashboard_test_context.cjs')({Number, Math, Date, Obj
     drawMainGraph: data => requests.push(data), drawPlot: (rows, options) => {draws.push({rows, options});
         return {plotElement:{append(){return this;},attr(){return this;},style(){return this;},text(value){titleTexts.push(value);return this;}},plotDims:{w:200,h:100}};}, drawPlotTitleSelector() {},
     navigateMainPlotDay() {}, d3: {range: (start,end,step) => Array.from({length: Math.ceil((end-start)/step)},(_,i) => start+i*step)}});
-for (const file of ['cycle_heat_plots','boiler_demand_bars','boiler_metric_plots'])
+for (const file of ['cycle_heat_plots','boiler_demand_bars','boiler_power','boiler_metric_plots'])
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../../docs/'+file+'.js'),'utf8'),context);
 context.drawBoilerDemandBars = (area, rows, metric, range) => barDraws.push({rows,metric,range});
 context.drawPlotTitleSelector = () => {};
@@ -52,7 +52,7 @@ assert.equal(evaluate('boilerAverageWaterTemperatures(data,[1,3]).at(-1).water_t
 assert.equal(evaluate('boilerAverageWaterTemperatures(data,[1,4])[0].water_temp'),null,'missing enabled circuit is not a partial average');
 draws.length = 0;
 vm.runInContext("drawBoilerMetricPlot(data,createBoilerMetricPlotSetting('2026-10-26','temperature'))",context);
-assert.equal(draws[0].options.plotLabelTabs.choices.length,3);
+assert.equal(draws[0].options.plotLabelTabs.choices.length,4);
 assert.equal(draws[0].options.plotLabelTabs.prefix,'','heading is separate from metric selectors');
 assert.ok(titleTexts.includes('kazán részletes adatok'));
 assert.equal(draws[0].options.rects.when,'before');
@@ -61,7 +61,7 @@ assert.ok(draws[0].options.rects.list.every(rect => rect.x1===1 && rect.x2===2 &
     rect.y1===draws[0].options.domain.left[0] && rect.y2===draws[0].options.domain.left[1] &&
     rect.fill==='rgba(255,0,0,0.05)' && rect.stroke==='rgba(255,0,0,0)' && !rect.dashed));
 assert.deepEqual(Array.from(draws[0].options.plotLabelTabs.choices,choice=>choice.label),
-    ['instant hőigény','leadott fűtőtelj.','átlagos fűtővíz hőm.']);
+    ['instant hőigény','leadott fűtőtelj.','átlagos fűtővíz hőm.','villamos telj.']);
 assert.ok(draws.some(draw => draw.options.curveTooltip === 'előremenő'));
 assert.ok(draws.some(draw => draw.options.curveTooltip === 'visszatérő' && draw.options.plotStyle.col === 'rgb(0,40,150)'));
 assert.ok(draws.filter(draw=>draw.options.background?.show===false).some(draw=>draw.options.curveEndText.show));
@@ -124,3 +124,55 @@ assert.ok(source.includes('if (openBoilerMetricPlot(event, elementId)) return;')
 assert.match(source,/case 'boiler_metrics':\s*drawBoilerMetricPlot/);
 assert.match(source,/type === 'heating_demand'/);
 console.log('Boiler details passed: demand stream, Ctrl binding, date/metric memory, daily pump-on membership, full-day means, causal alignment, missing data, colours and labels.');
+
+context.mainGraphSetting=evaluate("createBoilerMetricPlotSetting('2026-10-26','temperature')");
+vm.runInContext("selectBoilerMetricPlot('electrical')",context);
+assert.equal(context.mainGraphSetting.day,'2026-10-26');
+assert.equal(context.mainGraphSetting.metric,'electrical');
+assert.deepEqual(evaluate('mainGraphSetting.types'),
+    ['heating_state','boiler_1_plug_power','boiler_2_plug_power','boiler_commands']);
+context.electric={boiler_1_plug_power:[{h_of_day_frac:1,power_w:0},{h_of_day_frac:1.02,power_w:45},
+        {h_of_day_frac:2,power_w:null},{h_of_day_frac:3,power_w:75}],
+    boiler_2_plug_power:[{h_of_day_frac:1,power_w:150},{h_of_day_frac:2,power_w:0}],
+    boiler_commands:[{h_of_day_frac:1,command_on:1},{h_of_day_frac:3,command_on:0}]};
+const electricBefore=JSON.stringify(context.electric);
+draws.length=0;barDraws.length=0;
+vm.runInContext('drawBoilerMetricPlot(electric,mainGraphSetting)',context);
+const combined=draws.slice();
+assert.equal(combined[0].options.axesLabel.left,'teljesítmény (W)');
+assert.equal(combined[0].options.plotDateNavigation.day,'2026-10-26');
+assert.equal(combined[0].options.rects.list.length,1,'share executed boiler-on shading');
+assert.equal(combined[0].options.rects.list[0].x1,1);
+assert.equal(combined[0].options.rects.list[0].x2,3);
+assert.ok(combined[0].options.domain.left[1]>=150,'scale both plugs together');
+assert.equal(barDraws.length,0,'electrical power remains a curve');
+const first=combined.filter(draw=>draw.options.curveTooltip==='1. kazán');
+const second=combined.filter(draw=>draw.options.curveTooltip==='2. kazán');
+assert.equal(first.length,2,'invalid readings retain standalone breaks');
+assert.equal(second.length,1,'logging gaps stay joined');
+assert.equal(first[0].options.plotStyle.thickness,'.5');
+assert.equal(first[0].options.plotStyle.smoothCurve,false);
+assert.equal(first[0].options.plotStyle.stepAfter,true);
+assert.notEqual(first[0].options.plotStyle.col,second[0].options.plotStyle.col);
+assert.equal(first.at(-1).options.curveEndText.text,'75 W');
+assert.equal(second.at(-1).options.curveEndText.text,'0 W');
+assert.ok(!first[0].options.curveEndText.show);
+draws.length=0;
+vm.runInContext("drawBoilerPowerPlot(electric,{boilerNumber:1,boilerSource:'boiler_1_plug',day:'2026-10-26'})",context);
+assert.deepEqual(JSON.parse(JSON.stringify(first[0].options.plotStyle)),
+    {...JSON.parse(JSON.stringify(draws[1].options.plotStyle)),col:first[0].options.plotStyle.col},
+    'standalone style changes only in colour');
+assert.deepEqual(first.map(draw=>JSON.parse(JSON.stringify(draw.rows))),
+    draws.slice(1).map(draw=>JSON.parse(JSON.stringify(draw.rows))));
+assert.equal(JSON.stringify(context.electric),electricBefore);
+draws.length=0;
+delete context.electric.boiler_2_plug_power;
+vm.runInContext('drawBoilerMetricPlot(electric,mainGraphSetting)',context);
+assert.ok(draws.some(draw=>draw.options.curveTooltip==='1. kazán'));
+assert.ok(!draws.some(draw=>draw.options.curveTooltip==='2. kazán'));
+draws.length=0;
+vm.runInContext('drawBoilerMetricPlot({},mainGraphSetting)',context);
+assert.equal(draws.length,1);
+assert.equal(draws[0].options.emptyMessage,'Az adott napra nincs adat.');
+assert.equal(evaluate('boilerMetricTabs(mainGraphSetting).columns'),4);
+console.log('Boiler electrical details passed: both sources, shared scale/style/shading, distinct colours, zero/missing data, dates and immutable inputs.');
