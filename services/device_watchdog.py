@@ -46,6 +46,7 @@ from utils.device_watchdog import (
     render_resolution_report,
     render_table,
     snapshot,
+    trv_placement,
     update_incidents,
     digest_due,
     heating_reminder_due,
@@ -256,6 +257,7 @@ def _scaled(value: Any) -> float | None:
 
 
 def collect_deconz(config: dict[str, Any]) -> list[dict[str, Any]]:
+    setup = read_json(os.path.join(get_project_root(), "system/setup.json"), {})
     session, error = _safe(read_deconz_state)
     if error:
         return [{
@@ -410,6 +412,10 @@ def collect_deconz(config: dict[str, Any]) -> list[dict[str, Any]]:
             "category": category,
             "hardware_type": hardware_type,
             "profile": profile,
+            "placement": trv_placement(setup, [
+                endpoint["resource_id"] for endpoint in inventory_endpoints.get(physical_id, [])
+                if endpoint.get("type") == "ZHAThermostat"
+            ]) if profile == "critical_danfoss_valve" else None,
             "dependencies": ["gateway:deconz"],
             "facts": facts,
             "inventory": {
