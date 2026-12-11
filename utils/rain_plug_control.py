@@ -185,16 +185,34 @@ def advance(previous, weather, now, *, restarted=False):
     return state
 
 
-def update_issue(state, key, message, now):
-    """One notification per active incident, with failed deliveries retryable."""
+def update_issue(state, key, message, now, *, confirm_after=1, clear_after=1,
+                 immediate=False):
+    """Confirm routine faults and stable recovery; retain failed email deliveries."""
     if message is None:
+        current = state['issues'].get(key)
+        if current is None:
+            return
+        current['failed_checks'] = 0
+        current['healthy_checks'] = current.get('healthy_checks', 0) + 1
+        if current['healthy_checks'] < clear_after:
+            return
         previous = state['issues'].pop(key, None)
-        if previous and not previous['sent']:
+        if previous and previous.get('confirmed', True) and not previous['sent']:
             state.setdefault('pending_notifications', []).append(
                 dict(previous, key=key, resolved=True))
-    elif key not in state['issues']:
-        state['issues'][key] = {'message': message, 'opened_at': now,
-                                'sent': False, 'last_attempt': None}
+        return
+    current = state['issues'].setdefault(key, {
+        'message': message, 'opened_at': now, 'sent': False,
+        'last_attempt': None, 'confirmed': False,
+    })
+    current['failed_checks'] = current.get('failed_checks', 0) + 1
+    current['healthy_checks'] = 0
+    current['message'] = message
+    if immediate and not current.get('urgent', False):
+        # A failed safety action must escalate even if a routine outage was mailed.
+        current.update(sent=False, last_attempt=None, urgent=True)
+    current['confirmed'] = (current.get('confirmed', True) or immediate
+                            or current['failed_checks'] >= confirm_after)
 
 
 def off_expected(name, mac, now, path=STATE_PATH):

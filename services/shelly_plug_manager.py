@@ -32,6 +32,8 @@ from utils.heating_rain_interlock import (
     acknowledgement_valid, HeatingRainInterlock,
 )
 
+PLUG_ALERT_CHECKS = 3
+
 
 class PlugClient:
     def __init__(self, root, config):
@@ -96,6 +98,7 @@ def control_plugs(state, config, shelly_config, client, now, *, dry_run=False, s
         record['optional_until_seen'] = bool(options.get('optional_until_seen'))
         state['plugs'][name] = record
         key = 'plug:' + name
+        command_attempted = False
         try:
             ip = client.resolve(name)
             status = client.status(ip)
@@ -109,6 +112,7 @@ def control_plugs(state, config, shelly_config, client, now, *, dry_run=False, s
             if desired is True and record.get('protection_latched'):
                 raise RuntimeError('Protection fault latched; inspect plug before explicitly clearing it')
             if desired is not None and status['output'] is not desired:
+                command_attempted = True
                 record['requested_on'] = desired
                 if not dry_run:
                     if save:
@@ -120,7 +124,7 @@ def control_plugs(state, config, shelly_config, client, now, *, dry_run=False, s
                     record['would_set_on'] = desired
             if record.get('protection_latched'):
                 raise RuntimeError('Shelly reported an electrical/temperature protection fault')
-            update_issue(state, key, None, now)
+            update_issue(state, key, None, now, clear_after=PLUG_ALERT_CHECKS)
             record.pop('error', None)
         except Exception as error:
             record['error'] = str(error)
@@ -128,7 +132,10 @@ def control_plugs(state, config, shelly_config, client, now, *, dry_run=False, s
             if 'checked_at' not in record or record['checked_at'] != now:
                 record['reachable'] = False
             if record.get('seen') or not options.get('optional_until_seen', False):
-                update_issue(state, key, f'{name}: {error}', now)
+                urgent = (state.get('desired_on') is False
+                          or record.get('protection_latched') or command_attempted)
+                update_issue(state, key, f'{name}: {error}', now,
+                             confirm_after=PLUG_ALERT_CHECKS, immediate=urgent)
         results[name] = dict(record)
     return results
 
@@ -137,7 +144,8 @@ def deliver_alerts(state, now, save, sender):
     pending = state.get('pending_notifications', [])
     deliveries = list(state['issues'].items()) + [(issue['key'], issue) for issue in pending]
     for key, issue in deliveries:
-        if issue['sent'] or (issue['last_attempt'] is not None and 0 <= now - issue['last_attempt'] < 300):
+        if (not issue.get('confirmed', True) or issue['sent']
+                or (issue['last_attempt'] is not None and 0 <= now - issue['last_attempt'] < 300)):
             continue
         issue['last_attempt'] = now
         save()
