@@ -24,6 +24,8 @@ INCIDENTS_RELATIVE_PATH = "system/device_watchdog_incidents.json"
 MANUAL_STATE_RELATIVE_PATH = "system/device_watchdog_manual_state.json"
 SOLVED_RELATIVE_PATH = "data/logs/device_watchdog/solved_incidents.jsonl"
 DIGEST_RELATIVE_PATH = "data/logs/device_watchdog/digest.jsonl"
+BOILER_UNKNOWN_CHECKS = 3
+BOILER_UNKNOWN_SECONDS = 120
 
 
 def now_iso(now: datetime | None = None) -> str:
@@ -375,7 +377,7 @@ def candidates_for(device: dict[str, Any], config: dict[str, Any], now: datetime
                 policy,
                 evidence={"last_seen_at": facts.get("last_seen_at")},
             )
-            candidate["open_after_runs"] = 2
+            candidate["open_after_runs"] = BOILER_UNKNOWN_CHECKS
             return [candidate]
         if facts.get("switch_errors"):
             return [issue(device, "switch_fault", "Shelly protection fault: " +
@@ -633,6 +635,9 @@ def update_incidents(
     opened: list[dict[str, Any]] = []
     for incident_id, candidate in current_candidates.items():
         if incident_id in active:
+            if candidate["kind"] == "state_unknown":
+                active[incident_id].pop("healthy_since", None)
+                active[incident_id].pop("healthy_runs", None)
             active[incident_id].update({
                 "last_seen_at": now_iso(now),
                 "message": candidate["message"],
@@ -647,7 +652,10 @@ def update_incidents(
         tracker["runs"] += 1
         tracker["last_seen_at"] = now_iso(now)
         tracker["candidate"] = candidate
-        if tracker["runs"] >= candidate["open_after_runs"]:
+        unknown_age = age_minutes(tracker["first_seen_at"], now) or 0
+        unknown_waiting = (candidate["kind"] == "state_unknown"
+                           and unknown_age * 60 < BOILER_UNKNOWN_SECONDS)
+        if tracker["runs"] >= candidate["open_after_runs"] and not unknown_waiting:
             incident = {
                 **candidate,
                 "status": "active",
@@ -678,6 +686,22 @@ def update_incidents(
             continue
         if incident_id in current_candidates:
             continue
+        if incident.get("kind") == "state_unknown":
+            facts = by_id.get(incident["device_id"], {}).get("facts", {})
+            healthy = (facts.get("reachable") is True
+                       and type(facts.get("output_on")) is bool
+                       and not facts.get("collection_error")
+                       and not set(incident.get("dependencies") or []).intersection(unavailable))
+            if not healthy:
+                incident.pop("healthy_since", None)
+                incident.pop("healthy_runs", None)
+                continue
+            incident.setdefault("healthy_since", now_iso(now))
+            incident["healthy_runs"] = incident.get("healthy_runs", 0) + 1
+            healthy_age = age_minutes(incident["healthy_since"], now) or 0
+            if (incident["healthy_runs"] < BOILER_UNKNOWN_CHECKS
+                    or healthy_age * 60 < BOILER_UNKNOWN_SECONDS):
+                continue
         if connectivity_enabled and incident.get("kind") == "connectivity" and incident["device_id"] not in may_resolve_connectivity:
             incident["connectivity_status"] = by_id.get(incident["device_id"], {}).get("facts", {}).get("connectivity_status", "unknown")
             continue
