@@ -7779,12 +7779,152 @@
             "room_sensor_age_s": 10286.0,
             "pump_on": 0,
             "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-15-26",
+            "error_k": null,
+            "intensity_k": null,
+            "source": "unavailable",
+            "reason": "room_temperature_stale",
+            "model_quality": "partly_fitted",
+            "room_temp_c": null,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 21.9,
+            "room_sensor_age_s": 10358.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-16-14",
+            "error_k": null,
+            "intensity_k": null,
+            "source": "unavailable",
+            "reason": "room_temperature_stale",
+            "model_quality": "partly_fitted",
+            "room_temp_c": null,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 21.9,
+            "room_sensor_age_s": 10406.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-17-15",
+            "error_k": null,
+            "intensity_k": null,
+            "source": "unavailable",
+            "reason": "room_temperature_stale",
+            "model_quality": "partly_fitted",
+            "room_temp_c": null,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 21.9,
+            "room_sensor_age_s": 10467.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-18-14",
+            "error_k": null,
+            "intensity_k": null,
+            "source": "unavailable",
+            "reason": "room_temperature_stale",
+            "model_quality": "partly_fitted",
+            "room_temp_c": null,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 22.0,
+            "room_sensor_age_s": 10526.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-19-15",
+            "error_k": -2.54,
+            "intensity_k": -20.0,
+            "source": "measured",
+            "reason": null,
+            "model_quality": "partly_fitted",
+            "room_temp_c": 23.54,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 22.0,
+            "room_sensor_age_s": 47.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-20-30",
+            "error_k": -2.54,
+            "intensity_k": -20.0,
+            "source": "measured",
+            "reason": null,
+            "model_quality": "partly_fitted",
+            "room_temp_c": 23.54,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 22.0,
+            "room_sensor_age_s": 122.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-21-14",
+            "error_k": -2.54,
+            "intensity_k": -20.0,
+            "source": "measured",
+            "reason": null,
+            "model_quality": "partly_fitted",
+            "room_temp_c": 23.54,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 22.0,
+            "room_sensor_age_s": 166.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-22-14",
+            "error_k": -2.54,
+            "intensity_k": -20.0,
+            "source": "measured",
+            "reason": null,
+            "model_quality": "partly_fitted",
+            "room_temp_c": 23.54,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 22.0,
+            "room_sensor_age_s": 226.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-23-14",
+            "error_k": -2.54,
+            "intensity_k": -20.0,
+            "source": "measured",
+            "reason": null,
+            "model_quality": "partly_fitted",
+            "room_temp_c": 23.54,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 22.0,
+            "room_sensor_age_s": 286.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
+        },
+        {
+            "timestamp": "2026-12-18-09-24-14",
+            "error_k": -2.54,
+            "intensity_k": -20.0,
+            "source": "measured",
+            "reason": null,
+            "model_quality": "partly_fitted",
+            "room_temp_c": 23.54,
+            "set_temp_c": 21.0,
+            "radiator_temp_c": 22.0,
+            "room_sensor_age_s": 346.0,
+            "pump_on": 1,
+            "valve_fraction": 0.0
         }
     ],
     "coverage": {
-        "measured": 442,
+        "measured": 448,
         "estimated": 0,
-        "unavailable": 113
+        "unavailable": 117
     },
     "model": {
         "heat_tau_s": 1200.0,
@@ -7796,7 +7936,7 @@
             "cooling"
         ],
         "heating_samples": 0,
-        "cooling_samples": 1772
+        "cooling_samples": 1778
     },
     "probe_sources": [
         "gep_radiator_shelly/temperature:100"
