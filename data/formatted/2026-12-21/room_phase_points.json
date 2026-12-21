@@ -11,14 +11,14 @@
     "rooms": {
         "1": {
             "coverage": {
-                "measured": 313,
+                "measured": 323,
                 "estimated": 0,
                 "unavailable": 2
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
+                "gain": 0.9,
                 "valve_exponent": 0.7,
                 "quality": "partly_fitted",
                 "fitted_parts": [
@@ -33,21 +33,21 @@
         },
         "2": {
             "coverage": {
-                "measured": 303,
+                "measured": 313,
                 "estimated": 0,
                 "unavailable": 12
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
-                "valve_exponent": 0.7,
+                "gain": 0.8,
+                "valve_exponent": 0.35,
                 "quality": "fitted",
                 "fitted_parts": [
                     "heating",
                     "cooling"
                 ],
-                "heating_samples": 90,
+                "heating_samples": 100,
                 "cooling_samples": 788
             },
             "probe_sources": [
@@ -59,14 +59,14 @@
         },
         "3": {
             "coverage": {
-                "measured": 313,
+                "measured": 323,
                 "estimated": 0,
                 "unavailable": 2
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
+                "gain": 0.9,
                 "valve_exponent": 0.7,
                 "quality": "partly_fitted",
                 "fitted_parts": [
@@ -82,7 +82,7 @@
         },
         "4": {
             "coverage": {
-                "measured": 312,
+                "measured": 322,
                 "estimated": 0,
                 "unavailable": 3
             },
@@ -105,7 +105,7 @@
         },
         "5": {
             "coverage": {
-                "measured": 305,
+                "measured": 315,
                 "estimated": 8,
                 "unavailable": 2
             },
@@ -119,7 +119,7 @@
                     "heating",
                     "cooling"
                 ],
-                "heating_samples": 141,
+                "heating_samples": 150,
                 "cooling_samples": 754
             },
             "probe_sources": [
@@ -129,7 +129,7 @@
         },
         "6": {
             "coverage": {
-                "measured": 297,
+                "measured": 307,
                 "estimated": 16,
                 "unavailable": 2
             },
@@ -152,20 +152,20 @@
         },
         "7": {
             "coverage": {
-                "measured": 282,
+                "measured": 292,
                 "estimated": 0,
                 "unavailable": 33
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
+                "gain": 0.9,
                 "valve_exponent": 0.7,
                 "quality": "partly_fitted",
                 "fitted_parts": [
                     "cooling"
                 ],
-                "heating_samples": 44,
+                "heating_samples": 54,
                 "cooling_samples": 869
             },
             "probe_sources": [
@@ -176,13 +176,13 @@
         "8": {
             "coverage": {
                 "measured": 0,
-                "estimated": 313,
+                "estimated": 323,
                 "unavailable": 2
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
+                "gain": 0.9,
                 "valve_exponent": 0.7,
                 "quality": "shared",
                 "fitted_parts": [],
@@ -194,13 +194,13 @@
         "9": {
             "coverage": {
                 "measured": 0,
-                "estimated": 313,
+                "estimated": 323,
                 "unavailable": 2
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
+                "gain": 0.9,
                 "valve_exponent": 0.7,
                 "quality": "shared",
                 "fitted_parts": [],
@@ -212,13 +212,13 @@
         "10": {
             "coverage": {
                 "measured": 0,
-                "estimated": 313,
+                "estimated": 323,
                 "unavailable": 2
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
+                "gain": 0.9,
                 "valve_exponent": 0.7,
                 "quality": "shared",
                 "fitted_parts": [],
@@ -229,14 +229,14 @@
         },
         "12": {
             "coverage": {
-                "measured": 303,
+                "measured": 313,
                 "estimated": 10,
                 "unavailable": 2
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
+                "gain": 0.9,
                 "valve_exponent": 0.7,
                 "quality": "partly_fitted",
                 "fitted_parts": [
@@ -251,21 +251,21 @@
         },
         "13": {
             "coverage": {
-                "measured": 313,
+                "measured": 323,
                 "estimated": 0,
                 "unavailable": 2
             },
             "model": {
                 "heat_tau_s": 1200.0,
                 "cool_tau_s": 3600.0,
-                "gain": 1.0,
+                "gain": 0.9,
                 "valve_exponent": 0.7,
                 "quality": "partly_fitted",
                 "fitted_parts": [
                     "cooling"
                 ],
                 "heating_samples": 0,
-                "cooling_samples": 1496
+                "cooling_samples": 1506
             },
             "probe_sources": [
                 "gep_radiator_shelly/temperature:100"
