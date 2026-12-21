@@ -164,11 +164,11 @@ class HeatingReportingTests(unittest.TestCase):
     def run_main(self, *, heating_on):
         env = load_reporting()
         events = []
-        env.update(__name__='__main__',
+        env.update(__name__='__main__', request_only={'1': 10},
                    HeatingRainInterlock=Mock(return_value=SimpleNamespace(enabled=False)),
                    acquire_heating_switch=lambda: {'system': int(heating_on)},
                    get_system_state=lambda: {'boiler_state': int(heating_on)},
-                   compare_and_command=lambda *args: events.append('compare'),
+                   compare_and_command=Mock(side_effect=lambda *args: events.append('compare')),
                    execute_commands=lambda: events.append('actuate'),
                    shutdown_heating=lambda: events.append('shutdown'))
         def diagnostic(root, switch, now):
@@ -189,6 +189,7 @@ class HeatingReportingTests(unittest.TestCase):
         code = compile(ast.Module(body=[main], type_ignores=[]), str(SOURCE), 'exec')
         if heating_on:
             exec(code, env)
+            env['compare_and_command'].assert_called_once_with(env['heating_switch'], env['system_state'], {'1': 10})
             self.assertEqual(events, ['compare', 'actuate', 'save:system/state.json', 'upload'])
         else:
             with self.assertRaises(SystemExit):

@@ -201,7 +201,7 @@ def complete_sensor_state(state, room_ids):
     return state
 
 
-def binary_room_vote(room, cycle, set_temp, heating_switch):
+def binary_room_vote(room, cycle, set_temp, heating_switch, *, room_request=False):
     """Base vote and override precedence, without reading any sensor inputs."""
     if set_temp == -1:
         return 0, 'c_s_m_off', False
@@ -209,7 +209,7 @@ def binary_room_vote(room, cycle, set_temp, heating_switch):
     if cycle_switch != 0:
         return int(cycle_switch == 1), 'c_m_on' if cycle_switch == 1 else 'c_m_off', True
     room_switch = heating_switch['rooms'][room]
-    if room_switch != 0:
+    if room_switch != 0 and not (room_switch == -1 and room_request):
         return int(room_switch == 1), 'r_m_on' if room_switch == 1 else 'r_m_off', True
     vote = int(set_temp == 1) if set_temp in (0, 1) else int(
         set_temp > float(heating_config[f'room_{room}_threshold_temp']))
@@ -263,6 +263,8 @@ try:
     cycles = get_cycles_info()
     heating_config = load_json_to_dict('config/heating_control_config.json')
     condensed_schedule = load_json_to_dict('config/scheduling/condensed_schedule.json')
+    request_only = {room: days.pop('_request_only_t_off') for room, days in condensed_schedule.items()
+                    if '_request_only_t_off' in days}
     system_node.write({'last_updated':timestamp(),'error':False,'where':None},'control/error')
     report('Successfully loaded config files.')
 
@@ -517,7 +519,7 @@ def get_system_state():
 #endregion
 
 #region Compare and command
-def compare_and_command(heating_switch:dict, system_state:dict):
+def compare_and_command(heating_switch:dict, system_state:dict, request_only=None):
     """Start from schedule/override votes; refine each room using usable inputs.
 
     Unknown temperatures use the room's configured binary threshold. Missing
@@ -558,8 +560,16 @@ def compare_and_command(heating_switch:dict, system_state:dict):
             try:
                 params = warming_parameters(load_csv_to_2D_array('config/warming_params.csv'), rooms_info)
                 for room, source in master_rooms.items():
-                    # Apply after interpolation: neither master mode has a setback or ramp.
                     target = params[room]['t_max' if source.endswith('_on') else 't_off']
+                    # A newly disabled room can still have an old automatic schedule.
+                    # Only trust a form-only schedule built with this room's off target.
+                    if source == 'room_master_off' and (request_only or {}).get(room) == target:
+                        nominal = system_state['set_temps'][room]
+                        if str(rooms_info[room]['cycle']) in soft_cycles:
+                            system_state['set_temps_interp'][room] = nominal
+                        if max(nominal, system_state['set_temps_interp'][room]) != target:
+                            system_state['target_sources'][room] = 'room_request'
+                            continue
                     system_state['set_temps'][room] = target
                     system_state['set_temps_interp'][room] = target
                     system_state['target_sources'][room] = source
@@ -680,7 +690,9 @@ def compare_and_command(heating_switch:dict, system_state:dict):
             set_temp = max(system_state['set_temps'][room], system_state['set_temps_interp'][room])
             cycle = room_to_cycle(room)
             # Establish the sensor-independent vote before attempting any refinement.
-            room_vote, reason_control, automatic = binary_room_vote(room, cycle, set_temp, effective_switch)
+            room_vote, reason_control, automatic = binary_room_vote(
+                room, cycle, set_temp, effective_switch,
+                room_request=system_state['target_sources'][room] == 'room_request')
             relation = 'scheduled or manual on/off control'
             PID_log[room] = {}
             if automatic and (room not in master_rooms or master_targets_ready):
@@ -1081,7 +1093,7 @@ if __name__ == '__main__':
         system_node.publish()
         exit()
 
-    compare_and_command(heating_switch, system_state)
+    compare_and_command(heating_switch, system_state, request_only)
     execute_commands()
     export_system_state()
     system_node.publish()

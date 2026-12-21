@@ -64,7 +64,8 @@ def scheduler_environment(requests=(), cycle_off=False, presence=False, baseline
     env['load_csv_to_2D_array'] = lambda path: ([['timestamp', 'cycle', 'day', 'hour', 'duration', 'strong'],
         ['17/11/2026 09:00:00', '1', '17/11/2026', '12', '2', str(strong)]]
         if cycle_off and path.endswith('override_cycles.csv') else [])
-    names = {'generate_schedule', 'presence_enforcer', 'generate_condensed_schedule', 'update_valid_requests_on_firebase'}
+    names = {'generate_schedule', 'presence_enforcer', 'generate_condensed_schedule',
+             'export_condensed_schedule_locally', 'update_valid_requests_on_firebase'}
     nodes = [n for n in ast.parse(source.read_text(encoding='utf-8')).body
              if isinstance(n, ast.FunctionDef) and n.name in names]
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), env)
@@ -189,6 +190,123 @@ class FormTemperatureTests(unittest.TestCase):
     def test_invalid_request_does_not_produce_nan_schedule(self):
         for value in ('nan', 'inf', '-inf', 'bad'):
             with self.assertRaises(ValueError): TARGETS.request_temperature(value)
+
+
+class RoomOffRequestTests(unittest.TestCase):
+    def generate(self, **kwargs):
+        env = scheduler_environment(**kwargs)
+        env['heating_config']['room_1_on'] = '-1'
+        env['get_presence_patterns_with_weekly_cycle_weighted_average'] = Mock(
+            side_effect=AssertionError('Master-off should skip automatic profiles'))
+        result = env['generate_condensed_schedule'](for_how_many_days=2)
+        env['ServiceException'].assert_not_called()
+        env['get_presence_patterns_with_weekly_cycle_weighted_average'].assert_not_called()
+        self.assertEqual(result['request_only'], {'1': 10})
+        return env, result
+
+    def refresh(self, env, previous):
+        result = env['generate_condensed_schedule'](previous['presence_with_override'], previous['schedule'],
+            2, previous['requested_temps'], previous['cycle_off_modes'])
+        env['ServiceException'].assert_not_called()
+        return result
+
+    def control(self, result, hour=12, cycle=0, timed=None, temp=17):
+        rows = [['room_id', 'a', 'b', 'start', 'end', 'min', 'max', 't_off'],
+                ['1', 100, 0, 1, 1.01, 14, 21, 10], ['2', 100, 0, 1, 1.01, 14, 24, 10]]
+        holds = [] if timed is None else [
+            ['timestamp', 'cycle', 'day', 'hour', 'duration', 'strong'],
+            ['09/02/2026 09:00:00', '1', '09/02/2026', '15', '1', str(timed)]]
+        days = result['condensed_schedule']['1']
+        nominal = days[DAY][str(hour)]
+        interpolated = INTERPOLATION.interpolate_set_temperature(days, int(DAY), hour, 0.5)
+        current = {}
+        _, errors, _, saved = control_tests.ControlIntegrationTests().run_control(
+            request_only=result['request_only'], temp=temp,
+            switch_updates={'rooms': {'1': -1}, 'cycles': {'1': cycle}},
+            state_updates={'set_temps': {'1': nominal}, 'set_temps_interp': {'1': interpolated}},
+            state_transform=lambda state: current.update(ref=state),
+            env_updates={'load_csv_to_2D_array': lambda path: rows if path.endswith('warming_params.csv') else holds})
+        self.assertFalse(errors)
+        state = current['ref']
+        target = max(state['set_temps']['1'], state['set_temps_interp']['1'])
+        if temp is not None:
+            self.assertEqual(saved['system/PID_state.json']['71']['set_temp'], target)
+        return target, state['target_sources']['1'], saved['system/control.json']['rooms']['1']['vote']
+
+    def test_idle_ignores_presence_and_can_still_call_for_heat_when_cold(self):
+        _, result = self.generate(presence=True)
+        for day in result['condensed_schedule']['1'].values():
+            self.assertEqual(set(day.values()), {10})
+        self.assertEqual(self.control(result), (10, 'room_master_off', 0))
+        self.assertEqual(self.control(result, temp=8), (10, 'room_master_off', 1))
+
+    def test_booking_ramp_absence_presence_and_expiry_reach_pid(self):
+        env, first = self.generate(requests=[request(22)])
+        self.assertEqual(self.control(first, hour=0), (10, 'room_master_off', 0))
+        days = first['condensed_schedule']['1']
+        self.assertGreater(days[DAY]['9'], 10)
+        self.assertGreater(self.control(first, hour=9)[0], days[DAY]['9'])
+        self.assertEqual(self.control(first), (20.5, 'room_request', 1))
+        env['transpose_dict'] = lambda _: {'1': {'now': True}}
+        occupied = self.refresh(env, first)
+        self.assertEqual(self.control(occupied), (22, 'room_request', 1))
+        env['generate_timepoint_info'] = lambda: {'unix_day': int(DAY), 'hour_of_day': 14}
+        expired = self.refresh(env, occupied)
+        self.assertEqual(self.control(expired, hour=14), (10, 'room_master_off', 0))
+
+    def test_presence_cannot_raise_the_warmup_or_an_unbooked_hour(self):
+        _, empty = self.generate(requests=[request(22, start=15)])
+        _, occupied = self.generate(requests=[request(22, start=15)], presence=True)
+        self.assertEqual(occupied['condensed_schedule'], empty['condensed_schedule'])
+
+    def test_cross_midnight_and_latest_request(self):
+        _, result = self.generate(requests=[request(22, start=23, duration=3),
+            request(19, start=23, duration=2, submitted='17/11/2026 10:00:00')])
+        days = result['condensed_schedule']['1']
+        self.assertEqual(days[DAY]['23'], 17.5)
+        self.assertEqual([days[str(int(DAY)+1)][str(h)] for h in range(3)], [17.5, 20.5, 10])
+
+    def test_schedule_cache_and_local_tag_follow_switch_in_both_directions(self):
+        env, first = self.generate(presence=True)
+        env['export_dict_as_json'] = Mock()
+        env['export_condensed_schedule_locally'](first['condensed_schedule'], first['request_only'])
+        local = env['export_dict_as_json'].call_args.args[0]
+        self.assertEqual(local['1']['_request_only_t_off'], 10)
+        self.assertNotIn('_request_only_t_off', first['condensed_schedule']['1'])
+        env['get_presence_patterns_with_weekly_cycle_weighted_average'] = lambda *a: 1
+        env['heating_config']['room_1_on'] = '0'
+        auto = self.refresh(env, first)
+        self.assertEqual(auto['request_only'], {})
+        self.assertEqual(auto['condensed_schedule']['1'][DAY]['12'], 21)
+        self.assertEqual(self.control(auto), (10, 'room_master_off', 0))
+        env['heating_config']['room_1_on'] = '-1'
+        again = self.refresh(env, auto)
+        self.assertEqual(again['condensed_schedule'], first['condensed_schedule'])
+
+    def test_wrong_off_temperature_or_missing_tag_cannot_release_hold(self):
+        _, result = self.generate(requests=[request(22)])
+        for tag in (None, {}, {'1': 9}, {'2': 10}):
+            self.assertEqual(self.control(dict(result, request_only=tag)), (10, 'room_master_off', 0))
+
+    def test_cycle_masters_and_strong_holds_win_even_with_a_cached_booking(self):
+        _, result = self.generate(requests=[request(25)], presence=True)
+        self.assertEqual(self.control(result, cycle=1)[:2], (21, 'cycle_master_on'))
+        self.assertEqual(self.control(result, cycle=-1)[:2], (10, 'cycle_master_off'))
+        self.assertEqual(self.control(result, timed=1)[:2], (10, 'timed_cycle_off'))
+        _, blocked = self.generate(requests=[request(25)], cycle_off=True, presence=True)
+        self.assertEqual(set(blocked['condensed_schedule']['1'][DAY].values()), {10})
+
+    def test_soft_hold_needs_both_booking_and_presence_and_blocks_lookahead(self):
+        for present, booked, expected in ((True, False, 10), (False, True, 10), (True, True, 22)):
+            _, result = self.generate(requests=([request(22)] if booked else []) + [request(25, start=14)],
+                                      presence=present, cycle_off=True, strong=0)
+            self.assertEqual(self.control(result, timed=0)[0], expected)
+            self.assertEqual(self.control(result, hour=13, timed=0)[0], 10)
+
+    def test_missing_temperature_uses_schedule_vote_only_during_request(self):
+        _, result = self.generate(requests=[request(22)])
+        self.assertEqual(self.control(result, temp=None), (20.5, 'room_request', 1))
+        self.assertEqual(self.control(result, hour=14, temp=None), (10, 'room_master_off', 0))
 
 
 class MasterTemperatureTests(unittest.TestCase):

@@ -232,7 +232,7 @@ class ControlIntegrationTests(unittest.TestCase):
     def run_control(self, failed_trv=None, disabled_room=None, state_missing=False,
                     sample_offset=0, temp=20, valve=10, previous_vote=0,
                     room_updates=None, state_updates=None, switch_updates=None,
-                    state_transform=None, env_updates=None):
+                    state_transform=None, env_updates=None, request_only=None):
         env = load_calculations()
         logs, errors, writes, saved = [], [], [], {}
         class Clock(datetime):
@@ -290,7 +290,7 @@ class ControlIntegrationTests(unittest.TestCase):
         if state_transform:
             state_transform(state)
         env.update(env_updates or {})
-        env['compare_and_command'](switch, state)
+        env['compare_and_command'](switch, state, request_only)
         return logs, errors, writes, saved
 
     def test_missing_temperature_restores_timed_fallback_and_other_cycle_commands(self):
