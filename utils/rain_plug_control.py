@@ -215,11 +215,15 @@ def update_issue(state, key, message, now, *, confirm_after=1, clear_after=1,
                             or current['failed_checks'] >= confirm_after)
 
 
-def off_expected(name, mac, now, path=STATE_PATH):
-    """Watchdog suppression requires fresh controller intent and matching identity."""
+def off_expected(name, mac, now=None, path=STATE_PATH):
+    """Require fresh intent and matching identity, using check time by default."""
     try:
         state = json.loads(Path(path).read_text(encoding='utf-8'))
         plug = state['plugs'][name]
+        # A long watchdog scan can predate a newer controller snapshot. Sample
+        # the clock after reading it; explicit times remain useful for replay/tests.
+        if now is None:
+            now = datetime.now().astimezone().timestamp()
         return (state['version'] == 1 and 0 <= now - state['last_check'] <= MAX_AGE
                 and plug['mac'] == mac and
                 (state.get('rain_latched') is True or state.get('recovery_required') is True

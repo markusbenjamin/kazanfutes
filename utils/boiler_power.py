@@ -83,9 +83,8 @@ def collect_boiler_plugs(project_root: str, now: datetime | None = None) -> list
                     f"Status read failed: {type(error).__name__}: {error}"
                 )
         devices.append(device)
-        device['facts']['rain_off_expected'] = off_expected(
-            name, mac, (now or datetime.now().astimezone()).timestamp(),
-        )
+        # Rain intent may have advanced since the caller's scan-start timestamp.
+        device['facts']['rain_off_expected'] = off_expected(name, mac)
     return devices
 
 
