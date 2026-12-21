@@ -1,70 +1,88 @@
-from utils.project import *
+"""Learn occupancy patterns without letting one damaged record stall updates."""
 
-settings["dev"] = False #DEV
-export_path_prefix = ""
+from datetime import datetime, timedelta
+from pathlib import Path
 
-if settings["dev"]:
-    settings["log"] = False
-    settings["verbosity"] = True
-    export_path_prefix = "dev/"
-try:
+from utils.occupancy import known_presence_fraction
+from utils.occupancy_training import load_training_day, publish_occupancy_patterns
+from utils.project import (
+    ModuleException, ServiceException, generate_timepoint_info, get_project_root,
+    get_rooms_info, get_rooms_occupancy, log, mean_without_none, report,
+    transpose_dict,
+)
+
+
+def main():
     success = False
-    log_file_path = r"data/logs/presence/presence_all.json"
+    diagnostics = {"training_records": 0, "skipped_training_records": {},
+                   "missing_training_days": [], "empty_training_days": []}
+    try:
+        root = Path(get_project_root())
+        now = datetime.now()
+        rooms_info = get_rooms_info(False)
+        occupancy_patterns = {}
 
-    #start_date = datetime(2025, 10, 1)
-    start_date = datetime.now() - timedelta(days=28)
-    end_date = datetime.now() - timedelta(days=1)
-    data_days = []
-    current_date = start_date
-    while current_date <= end_date:
-        data_days.append(current_date)
-        current_date += timedelta(days=1)
+        minute_resolution = 5
+        occupancy_threshold = 15
+        for offset in range(28, 0, -1):
+            day = now - timedelta(days=offset)
+            daystamp = day.strftime('%Y-%m-%d')
+            path = root / 'data/logs/presence' / f'presence_all.json.{daystamp}'
+            try:
+                log_for_day, skipped = load_training_day(path)
+            except FileNotFoundError:
+                diagnostics['missing_training_days'].append(daystamp)
+                continue
+            diagnostics['training_records'] += len(log_for_day)
+            if skipped:
+                diagnostics['skipped_training_records'][daystamp] = skipped
+                report(f'Skipped {len(skipped)} damaged presence records for '
+                       f'{daystamp} (lines {skipped[:5]}).', verbose=True)
+            if not log_for_day:
+                diagnostics['empty_training_days'].append(daystamp)
+                continue
 
-    rooms_info = get_rooms_info(False)
-    occupancy_patterns = {}
+            start_of_day = day.replace(hour=0, minute=0, second=0, microsecond=0)
+            day_of_week = generate_timepoint_info(day)['day_of_week']
+            hourly_ts = [
+                [(start_of_day + timedelta(hours=h, minutes=m)).strftime('%Y-%m-%d-%H-%M-%S')
+                 for m in range(0, 60, minute_resolution)]
+                for h in range(0, 24)
+            ]
 
-    minute_resolution = 5
-    occupancy_threshold = 15
-    for day in data_days:
-        start_of_day = day.replace(hour=0, minute=0, second=0, microsecond=0)
-        log_for_day = load_ndjson_to_json_list(f"{log_file_path}.{day.strftime('%Y-%m-%d')}")
-        day_of_week = generate_timepoint_info(day)['day_of_week']
+            for h in range(0, 24):
+                occ_for_hour = transpose_dict(get_rooms_occupancy(
+                    log=log_for_day, threshold=occupancy_threshold, timestamps=hourly_ts[h]))
+                for room in rooms_info:
+                    hours = occupancy_patterns.setdefault(room, {}).setdefault(day_of_week, {})
+                    hours.setdefault(h, []).append(
+                        known_presence_fraction(occ_for_hour[room].values()))
 
-        hourly_ts = [
-            [ (start_of_day + timedelta(hours=h, minutes=m)).strftime('%Y-%m-%d-%H-%M-%S')
-            for m in range(0, 60, minute_resolution) ]
-            for h in range(0, 24)
-        ]
+        known_hours = 0
+        for days in occupancy_patterns.values():
+            for hours in days.values():
+                for hour, samples in hours.items():
+                    hours[hour] = mean_without_none(samples, None)
+                    known_hours += hours[hour] is not None
+        if not known_hours:
+            raise ValueError('No known occupancy observations in the training window; '
+                             'retaining the previous profile')
 
-        for h in range(0,24):
-            occ_for_hour = transpose_dict(get_rooms_occupancy(log = log_for_day, threshold = occupancy_threshold, timestamps = hourly_ts[h]))
-            for room in rooms_info:
-                if room not in occupancy_patterns:
-                    occupancy_patterns[room] = {}
-                if day_of_week not in occupancy_patterns[room]:
-                    occupancy_patterns[room][day_of_week] = {}
-                if h not in occupancy_patterns[room][day_of_week]:
-                    occupancy_patterns[room][day_of_week][h] = []
-                occupancy_patterns[room][day_of_week][h].append(
-                    known_presence_fraction(occ_for_hour[room].values())
-                )
+        publish_occupancy_patterns(
+            root / 'config/scheduling/local_scheduling_files/occupancy.json',
+            occupancy_patterns,
+        )
+        report('Successfully extracted presence patterns.', verbose=True)
+        success = True
+    except ModuleException as e:
+        ServiceException('Module error while extracting presence patterns.',
+                         original_exception=e, severity=2)
+    except Exception:
+        ServiceException('Unexpected error while extracting presence patterns.', severity=2)
+    finally:
+        log({'success': success, **diagnostics})
+    return 0 if success else 1
 
-    for room, days in occupancy_patterns.items():
-        for day, hours in days.items():
-            for hour in hours:
-                occupancy_patterns[room][day][hour] = mean_without_none(occupancy_patterns[room][day][hour], None)
 
-    occupancy_export_path = os.path.join(
-        export_path_prefix,
-        "config",
-        "scheduling",
-        "local_scheduling_files",
-        "occupancy.json",
-    )
-    export_dict_as_json(occupancy_patterns, occupancy_export_path)
-    report(f"Succesfully extracted presence patterns.",verbose=True)
-    success = True
-except ModuleException as e:
-    ServiceException(f"Module error while extracting presence patterns.", original_exception=e, severity = 2)
-except Exception:
-    ServiceException(f"Module error while extracting presence patterns.", severity = 2)
+if __name__ == '__main__':
+    raise SystemExit(main())
