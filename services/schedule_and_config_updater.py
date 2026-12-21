@@ -501,7 +501,9 @@ def export_condensed_schedule_locally(condensed_schedule:dict, request_only):
         local = dict(condensed_schedule)
         for room, off in request_only.items():
             local[room] = dict(local[room], _request_only_t_off=off)
-        export_dict_as_json(local, f'{export_path_prefix}config/scheduling/condensed_schedule.json')
+        # The controller can be reading while we publish. The project's atomic
+        # JSON writer accepts mappings as well as arrays.
+        export_json_list_to_json_file(local, f'{export_path_prefix}config/scheduling/condensed_schedule.json')
         success = True
         report("Successfully exported condensed schedule.")
     except ModuleException as e:

@@ -2,8 +2,11 @@
 import ast
 import copy
 import importlib.util
+import json
 import math
+import os
 from pathlib import Path
+import tempfile
 from datetime import datetime, timedelta
 import unittest
 from unittest.mock import Mock
@@ -268,9 +271,9 @@ class RoomOffRequestTests(unittest.TestCase):
 
     def test_schedule_cache_and_local_tag_follow_switch_in_both_directions(self):
         env, first = self.generate(presence=True)
-        env['export_dict_as_json'] = Mock()
+        env['export_json_list_to_json_file'] = Mock()
         env['export_condensed_schedule_locally'](first['condensed_schedule'], first['request_only'])
-        local = env['export_dict_as_json'].call_args.args[0]
+        local = env['export_json_list_to_json_file'].call_args.args[0]
         self.assertEqual(local['1']['_request_only_t_off'], 10)
         self.assertNotIn('_request_only_t_off', first['condensed_schedule']['1'])
         env['get_presence_patterns_with_weekly_cycle_weighted_average'] = lambda *a: 1
@@ -282,6 +285,26 @@ class RoomOffRequestTests(unittest.TestCase):
         env['heating_config']['room_1_on'] = '-1'
         again = self.refresh(env, auto)
         self.assertEqual(again['condensed_schedule'], first['condensed_schedule'])
+
+    def test_schedule_and_tag_are_replaced_together_or_previous_file_survives(self):
+        env, first = self.generate(requests=[request(22)])
+        source = ROOT / 'utils/project.py'
+        writer = next(n for n in ast.parse(source.read_text(encoding='utf-8')).body
+                      if isinstance(n, ast.FunctionDef) and n.name == 'export_json_list_to_json_file')
+        with tempfile.TemporaryDirectory() as root:
+            env.update(os=os, json=json, tempfile=tempfile, get_project_root=lambda: root)
+            exec(compile(ast.Module(body=[writer], type_ignores=[]), str(source), 'exec'), env)
+            publish = env['export_condensed_schedule_locally']
+            publish(first['condensed_schedule'], first['request_only'])
+            env['ServiceException'].assert_not_called()
+            path = Path(root) / 'config/scheduling/condensed_schedule.json'
+            previous = json.loads(path.read_text())
+            self.assertEqual(previous['1']['_request_only_t_off'], 10)
+            self.assertEqual(previous['1'][DAY]['12'], 20.5)
+            publish({'1': {DAY: {'12': object()}}}, {})
+            env['ServiceException'].assert_called_once()
+            self.assertEqual(json.loads(path.read_text()), previous)
+            self.assertEqual(list(path.parent.iterdir()), [path])
 
     def test_wrong_off_temperature_or_missing_tag_cannot_release_hold(self):
         _, result = self.generate(requests=[request(22)])

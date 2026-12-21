@@ -258,6 +258,7 @@ if True:
 report('\nINITIALIZE')
 success = False
 system_node = HeatingStatusPublisher()
+request_only = {}  # Fail closed if initialization cannot load the schedule.
 try:
     rooms = get_rooms_info()
     cycles = get_cycles_info()
