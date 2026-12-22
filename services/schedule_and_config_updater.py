@@ -12,6 +12,7 @@ from utils.project import *
 from utils.room_registry import read_request_rows, request_marker_rows, load_room_configuration
 from utils.weekly_cycle_config import weekly_presence
 from utils.room_master_off import closure_days, read_closures
+from utils.warming_config import update_warming_csv
 from services.room_id_scheduler import LocalWeeklyBaseline, refresh_registry
 from utils.scheduling_temperature import get_scheduling_external_temperature
 from utils.heating_targets import (request_temperature, request_time, request_duration,
@@ -45,6 +46,8 @@ cycle_off_modes = None
 schedule_update_info = {'update_needed':True,'last_updated':None}
 closure_cache_path = local_scheduling_files_relative_path + '/room_master_off.json'
 closure_sync = {}
+warming_sync = {}
+warming_csv_path = f'{export_path_prefix}config/warming_params.csv'
 #endregion
 
 #region Set up Firebase
@@ -258,8 +261,32 @@ Pipeline:
     - condensed schedule, subtracting the no-presence offset with the existing minimum floor
       (an explicit request below Tmin lowers that floor to the requested temperature)
 """
+def refresh_warming_params():
+    """Fetch once at startup and once per sheet revision using the existing listener."""
+    updates = update_node.last_known_state_of_node
+    signal = updates.get('warming_params') if isinstance(updates, dict) else None
+    revision = signal.get('revision') if isinstance(signal, dict) else None
+    spreadsheet = heating_config.get('heating_control_config_id')
+    # Capture the revision before I/O, so a newer edit cannot be acknowledged by mistake.
+    key = (spreadsheet, revision)
+    if key == warming_sync.get('key') and time.monotonic() < warming_sync['next_check']:
+        return
+    try:
+        if not spreadsheet:
+            raise ValueError('Missing heating config spreadsheet ID')
+        rows = download_google_sheet_to_2D_array(spreadsheet, 'warming_params', unformatted=True)
+        changed = update_warming_csv(os.path.join(get_project_root(), warming_csv_path), rows, rooms_info)
+        warming_sync.update(key=key, next_check=time.monotonic() + 1800)
+        log({'warming_params_download': True, 'warming_params_changed': changed})
+    except Exception as error:
+        # A fresh edit bypasses this retry delay, including corrections to invalid rows.
+        warming_sync.update(key=key, next_check=time.monotonic() + 300)
+        ServiceException('Could not update warming_params, retaining previous local parameters',
+                         original_exception=error, severity=2)
+
+
 def extract_warming_params():
-    rows = load_csv_to_2D_array(f'{export_path_prefix}config/warming_params.csv')
+    rows = load_csv_to_2D_array(warming_csv_path)
     return warming_parameters(rows, rooms_info)
 
 def get_presence_patterns_with_weekly_cycle_weighted_average(room, day, hour):
@@ -288,7 +315,8 @@ def generate_condensed_schedule(already_existing_presence_with_override = None, 
             timed_off = closure_days(schedule_update_info.get('closure_periods', {}),
                                      generate_timepoint_info()['unix_day'], for_how_many_days,
                                      heating_config, warming_params)
-            if (request_only != schedule_update_info.get('request_only') or
+            if (warming_params != schedule_update_info.get('warming_params') or
+                    request_only != schedule_update_info.get('request_only') or
                     timed_off != schedule_update_info.get('timed_off')):
                 schedule_update_info['update_needed'] = True
             if schedule_update_info['last_updated']:
@@ -300,6 +328,7 @@ def generate_condensed_schedule(already_existing_presence_with_override = None, 
                 presence_with_override = schedule_with_pres_with_o['presence_with_override']
                 requested_temps = schedule_with_pres_with_o['requested_temps']
                 cycle_off_modes = schedule_with_pres_with_o['cycle_off_modes']
+                schedule_update_info['warming_params'] = copy.deepcopy(warming_params)
                 schedule_update_info['request_only'] = request_only
                 schedule_update_info['timed_off'] = timed_off
                 schedule_update_info['update_needed'] = False
@@ -421,8 +450,17 @@ def generate_schedule(for_how_many_days: int, request_only=(), timed_off=None):
         )
         report(f"Scheduling outdoor temperature: {external_temp} C ({external_temp_source}).")
         warming_curve =  {}
+        time_constants = {}
         back_hour_num = 7
         for room_num in presence_with_override:
+            params = warming_params[room_num]
+            tau = params['a'] + params['b'] * external_temp
+            if not math.isfinite(tau) or tau <= 0:
+                # The fitted line can cross zero outside its useful temperature range.
+                # Use this room's time constant at 0 C for both curves.
+                tau = params['a']
+                report(f'Room {room_num}: invalid warming time constant at {external_temp} C, using {tau} min.')
+            time_constants[room_num] = tau
             warming_curve[room_num] = {
                 h // 60 - back_hour_num:
                 clamp(
@@ -430,7 +468,7 @@ def generate_schedule(for_how_many_days: int, request_only=(), timed_off=None):
                         h,
                         warming_params[room_num]['t_min'] * warming_params[room_num]['start_factor'],
                         warming_params[room_num]['t_max'] * warming_params[room_num]['end_factor'],
-                        warming_params[room_num]['a'] + warming_params[room_num]['b'] * external_temp,
+                        tau,
                     ),
                     warming_params[room_num]['t_min'],
                     warming_params[room_num]['t_max']
@@ -457,7 +495,7 @@ def generate_schedule(for_how_many_days: int, request_only=(), timed_off=None):
                         params = warming_params[room_num]
                         curve = {minute // 60 - back_hour_num: clamp(warming(minute,
                             params['t_min'] * params['start_factor'], requested * params['end_factor'],
-                            params['a'] + params['b'] * external_temp), params['t_min'], requested)
+                            time_constants[room_num]), params['t_min'], requested)
                             for minute in range(0, back_hour_num * 60 + 1, 60)}
                     warming_keys = list(curve)
                     warming_values = list(curve.values())
@@ -671,6 +709,7 @@ if __name__ == "__main__":
         if updated_heating_config:
             heating_config = updated_heating_config
         refresh_local_room_inputs()
+        refresh_warming_params()
         warming_params = extract_warming_params()
         check_scheduling_files_expiry(6) # Refresh files older than 6 hours, no matter what
         update_local_scheduling_files()

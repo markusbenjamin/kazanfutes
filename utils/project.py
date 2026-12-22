@@ -3818,7 +3818,7 @@ def find_val_in_array(nested_list, value):
     find_in_sublist(nested_list, [])
     return positions
 
-def download_google_sheet_to_2D_array(spreadsheet_id, sheet = None):
+def download_google_sheet_to_2D_array(spreadsheet_id, sheet = None, *, unformatted=False):
     """
     Uses the Google Sheets API to download the contents of either the first sheet of a spreadsheet (if sheet == None), or from the sheet specified.
     """
@@ -3850,6 +3850,7 @@ def download_google_sheet_to_2D_array(spreadsheet_id, sheet = None):
         result = sheet.values().get(
             spreadsheetId=spreadsheet_id,
             range=range_to_get,
+            valueRenderOption='UNFORMATTED_VALUE' if unformatted else 'FORMATTED_VALUE',
         ).execute(num_retries=2)
         values = result.get('values', [])
 
