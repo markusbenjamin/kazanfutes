@@ -17,8 +17,8 @@
             "reason": "d_high"
         },
         "5": {
-            "vote": 0,
-            "reason": "above"
+            "vote": 1,
+            "reason": "d_high"
         },
         "6": {
             "vote": 0,
@@ -42,7 +42,7 @@
         },
         "12": {
             "vote": 0,
-            "reason": "above"
+            "reason": "d_low"
         },
         "13": {
             "vote": 0,
@@ -63,58 +63,58 @@
     },
     "rain_protection": {
         "version": 1,
-        "checked_at": 1797922753.6273644,
+        "checked_at": 1797923352.6276138,
         "boiler_inhibited": false,
         "policy_phase": "normal",
         "policy_error": null,
         "heat_restored_at": 1797915159.9761453,
         "cycles": {
             "1": {
-                "supply_c": 49.0,
-                "observed_at": 1797922744.0,
+                "supply_c": 66.0,
+                "observed_at": 1797923343.0,
                 "fresh": true,
                 "heat_requested": true,
                 "pump_command": 1,
                 "pump_actual": 1,
                 "reason": "normal",
                 "warm_samples": 2,
-                "last_warm_sample": 1797922744.0,
+                "last_warm_sample": 1797923343.0,
                 "last_stop_at": 1797918028.7054188
             },
             "2": {
-                "supply_c": 50.0,
-                "observed_at": 1797922744.0,
+                "supply_c": 63.0,
+                "observed_at": 1797923343.0,
                 "fresh": true,
                 "heat_requested": true,
                 "pump_command": 1,
                 "pump_actual": 1,
                 "reason": "normal",
                 "warm_samples": 2,
-                "last_warm_sample": 1797922744.0,
+                "last_warm_sample": 1797923343.0,
                 "last_stop_at": 1797920892.7620041
             },
             "3": {
-                "supply_c": 49.0,
-                "observed_at": 1797922744.0,
+                "supply_c": 54.0,
+                "observed_at": 1797923343.0,
                 "fresh": true,
                 "heat_requested": false,
                 "pump_command": 0,
                 "pump_actual": 0,
                 "reason": "no_heat_request",
                 "warm_samples": 2,
-                "last_warm_sample": 1797922744.0,
+                "last_warm_sample": 1797923343.0,
                 "last_stop_at": 1797918073.8773136
             },
             "4": {
-                "supply_c": 51.0,
-                "observed_at": 1797922744.0,
+                "supply_c": 48.0,
+                "observed_at": 1797923343.0,
                 "fresh": true,
                 "heat_requested": false,
                 "pump_command": 0,
                 "pump_actual": 0,
                 "reason": "no_heat_request",
                 "warm_samples": 2,
-                "last_warm_sample": 1797922744.0,
+                "last_warm_sample": 1797923343.0,
                 "last_stop_at": null
             }
         },
@@ -125,5 +125,5 @@
     },
     "boiler": 1,
     "pid_commands_confirmed": true,
-    "last_updated": "2026-12-22-07-59-13"
+    "last_updated": "2026-12-22-08-09-12"
 }
