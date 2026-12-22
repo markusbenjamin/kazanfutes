@@ -27,6 +27,7 @@ def pure_module(name):
 
 TARGETS = pure_module('heating_targets')
 INTERPOLATION = pure_module('set_temperature')
+ROOM_OFF = pure_module('room_master_off')
 
 
 def scheduler_environment(requests=(), cycle_off=False, presence=False, baseline=0, strong=1):
@@ -42,7 +43,7 @@ def scheduler_environment(requests=(), cycle_off=False, presence=False, baseline
         for part in parts[:-1]: data = data.setdefault(part, {})
         data[parts[-1]] = value
     env = dict(datetime=Clock, timedelta=timedelta, math=math, copy=copy,
-        rooms_info={'1': {'pres': 'sensor', 'cycle': '1'}},
+        rooms_info={'1': {'pres': 'sensor', 'cycle': '1'}}, closure_days=ROOM_OFF.closure_days,
         warming_params={'1': dict(a=100, b=0, start_factor=1, end_factor=1.01, t_min=14, t_max=21, t_off=10)},
         heating_config={'no_presence_offset': '1.5', 'heating_window': '5'},
         export_path_prefix='', local_scheduling_files_relative_path='mocked',
@@ -67,7 +68,7 @@ def scheduler_environment(requests=(), cycle_off=False, presence=False, baseline
     env['load_csv_to_2D_array'] = lambda path: ([['timestamp', 'cycle', 'day', 'hour', 'duration', 'strong'],
         ['17/11/2026 09:00:00', '1', '17/11/2026', '12', '2', str(strong)]]
         if cycle_off and path.endswith('override_cycles.csv') else [])
-    names = {'generate_schedule', 'presence_enforcer', 'generate_condensed_schedule',
+    names = {'generate_schedule', 'presence_enforcer', 'generate_condensed_schedule', 'refresh_room_closures',
              'export_condensed_schedule_locally', 'update_valid_requests_on_firebase'}
     nodes = [n for n in ast.parse(source.read_text(encoding='utf-8')).body
              if isinstance(n, ast.FunctionDef) and n.name in names]

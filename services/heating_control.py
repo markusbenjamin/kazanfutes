@@ -394,6 +394,7 @@ def get_system_state():
 
         set_temps = {}
         set_temps_interp = {}
+        timed_room_off = {}
         # The scheduler starts at today; retain only enough past context for
         # a ramp spanning midnight, without changing schedule generation.
         try:
@@ -407,6 +408,14 @@ def get_system_state():
         hour_fraction = now.minute / 60.0 + now.second / 3600.0
 
         for room, schedule_for_days in condensed_schedule.items():
+            schedule_for_days = dict(schedule_for_days)
+            held_days = schedule_for_days.pop('_timed_room_off', {})
+            lookahead = max_lookahead_hours
+            if str(unix_day) in held_days:
+                timed_room_off[room] = held_days[str(unix_day)]
+                # Never ramp out of a closure early for tomorrow's automatic profile.
+                if str(unix_day + 1) not in held_days:
+                    lookahead = 23 - hour_of_day
             schedule_for_days, schedule_history[room] = schedule_with_recent_history(
                 schedule_for_days, previous_history.get(room, {}), unix_day, hour_of_day)
             # current nominal set
@@ -415,10 +424,11 @@ def get_system_state():
 
             set_temps_interp[room] = interpolate_set_temperature(
                 schedule_for_days, unix_day, hour_of_day, hour_fraction,
-                interp_window_hours, max_lookahead_hours)
+                interp_window_hours, lookahead)
 
         system_state['set_temps'] = set_temps
         system_state['set_temps_interp'] = set_temps_interp
+        system_state['timed_room_off'] = timed_room_off
         system_state['set_temp_schedule_history'] = schedule_history
 
         report("Successfully acquired set temps and interpolated temps.")
@@ -545,6 +555,14 @@ def compare_and_command(heating_switch:dict, system_state:dict, request_only=Non
             effective_switch, timed_cycles, soft_cycles = switches_with_timed_off(heating_switch, requests, datetime.now())
         except Exception as error:
             ServiceException('Timed cycle-off requests unavailable; using the published schedule', original_exception=error, severity=2)
+        # A dated closure acts like a manual room-off only in automatic mode.
+        # Keep the published switches intact and use the same binary fallback.
+        timed_rooms = {room: off for room, off in system_state.get('timed_room_off', {}).items()
+                       if effective_switch['rooms'].get(room) == 0}
+        if timed_rooms:
+            effective_switch = dict(effective_switch, rooms={**effective_switch['rooms'],
+                                                            **dict.fromkeys(timed_rooms, -1)})
+            request_only = {**(request_only or {}), **timed_rooms}
         master_rooms = master_target_rooms(effective_switch, rooms_info, system_state['set_temps'])
         for room in master_rooms:
             if str(rooms_info[room]['cycle']) in timed_cycles:
@@ -573,7 +591,8 @@ def compare_and_command(heating_switch:dict, system_state:dict, request_only=Non
                             continue
                     system_state['set_temps'][room] = target
                     system_state['set_temps_interp'][room] = target
-                    system_state['target_sources'][room] = source
+                    system_state['target_sources'][room] = (
+                        'timed_room_off' if source == 'room_master_off' and room in timed_rooms else source)
                 master_targets_ready = True
             except Exception as error:
                 # Preserve the established binary fallback if configuration is unavailable.

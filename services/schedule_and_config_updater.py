@@ -11,6 +11,7 @@ Usual logging and reporting.
 from utils.project import *
 from utils.room_registry import read_request_rows, request_marker_rows, load_room_configuration
 from utils.weekly_cycle_config import weekly_presence
+from utils.room_master_off import closure_days, read_closures
 from services.room_id_scheduler import LocalWeeklyBaseline, refresh_registry
 from utils.scheduling_temperature import get_scheduling_external_temperature
 from utils.heating_targets import (request_temperature, request_time, request_duration,
@@ -42,6 +43,8 @@ presence_with_override = None
 requested_temps = None
 cycle_off_modes = None
 schedule_update_info = {'update_needed':True,'last_updated':None}
+closure_cache_path = local_scheduling_files_relative_path + '/room_master_off.json'
+closure_sync = {}
 #endregion
 
 #region Set up Firebase
@@ -191,6 +194,55 @@ def update_local_scheduling_files():
         last_update[path] = datetime.now()
         schedule_update_info['update_needed'] = True
         update_node.write({'seen_by_updater': True}, path)
+
+def refresh_room_closures():
+    """Consume each revision once, even across the updater's 30-minute restarts."""
+    sheet_id = heating_config.get('room_master_off_id')
+    if not sheet_id:
+        closure_sync.clear()
+        schedule_update_info['closure_periods'] = {}
+        return
+    now = time.time()
+    if closure_sync.get('id') != sheet_id:
+        closure_sync.clear()
+        closure_sync['id'] = sheet_id
+        schedule_update_info['closure_periods'] = {}
+        try:
+            cached = load_json_to_dict(closure_cache_path)
+            if cached['id'] == sheet_id:
+                # Validate disk data before handing it to the live scheduler.
+                periods = cached['periods']
+                if not all(type(a) is int and type(b) is int and a <= b
+                           for intervals in periods.values() for a, b in intervals):
+                    raise ValueError('Invalid cached closure dates')
+                closure_sync.update(revision=cached['revision'], fetched=float(cached['fetched']))
+                schedule_update_info['closure_periods'] = periods
+        except (ModuleException, TypeError, KeyError, ValueError, AttributeError):
+            pass  # First download or unreadable cache.
+
+    # Capture the revision before download. A concurrent edit remains pending.
+    updates = update_node.last_known_state_of_node
+    signal = updates.get('room_master_off') if isinstance(updates, dict) else None
+    revision = signal.get('revision') if isinstance(signal, dict) else None
+    if not (isinstance(revision, str) and len(revision) <= 36 and revision.replace('-', '').isalnum()):
+        revision = None
+    if ('fetched' in closure_sync and revision == closure_sync.get('revision') and
+            0 <= now - closure_sync['fetched'] < 6 * 3600):
+        return
+    if revision == closure_sync.get('attempt') and now < closure_sync.get('retry', 0):
+        return
+    try:
+        rows = download_google_sheet_to_2D_array(sheet_id)
+        periods, invalid = read_closures(rows, rooms_info)
+        snapshot = dict(id=sheet_id, revision=revision, fetched=now, periods=periods)
+        export_json_list_to_json_file(snapshot, closure_cache_path)
+        closure_sync.update(revision=revision, fetched=now, retry=0)
+        schedule_update_info['closure_periods'] = periods
+        log({'room_master_off_download': True, 'invalid_rows': invalid})
+    except Exception as error:
+        closure_sync.update(attempt=revision, retry=now + 300)
+        ServiceException('Room closures unavailable; retaining previous dates',
+                         original_exception=error, severity=2)
 #endregion
 
 #region Generate condensed schedule for next n days
@@ -233,18 +285,23 @@ def generate_condensed_schedule(already_existing_presence_with_override = None, 
             # A change in either direction invalidates the cached weekly baseline.
             request_only = {room: warming_params[room]['t_off'] for room in rooms_info
                             if int(heating_config.get(f'room_{room}_on', 0)) == -1}
-            if request_only != schedule_update_info.get('request_only'):
+            timed_off = closure_days(schedule_update_info.get('closure_periods', {}),
+                                     generate_timepoint_info()['unix_day'], for_how_many_days,
+                                     heating_config, warming_params)
+            if (request_only != schedule_update_info.get('request_only') or
+                    timed_off != schedule_update_info.get('timed_off')):
                 schedule_update_info['update_needed'] = True
             if schedule_update_info['last_updated']:
                 if schedule_update_info['last_updated'].day != datetime.now().day:
                     schedule_update_info['update_needed'] = True 
             if schedule_update_info['update_needed']:
-                schedule_with_pres_with_o = generate_schedule(for_how_many_days, request_only)
+                schedule_with_pres_with_o = generate_schedule(for_how_many_days, request_only, timed_off)
                 schedule = schedule_with_pres_with_o['schedule']
                 presence_with_override = schedule_with_pres_with_o['presence_with_override']
                 requested_temps = schedule_with_pres_with_o['requested_temps']
                 cycle_off_modes = schedule_with_pres_with_o['cycle_off_modes']
                 schedule_update_info['request_only'] = request_only
+                schedule_update_info['timed_off'] = timed_off
                 schedule_update_info['update_needed'] = False
                 schedule_update_info['last_updated'] = datetime.now()
             else:
@@ -252,7 +309,7 @@ def generate_condensed_schedule(already_existing_presence_with_override = None, 
                 presence_with_override = already_existing_presence_with_override
             
             condensed_schedule = presence_enforcer(presence_with_override, schedule, requested_temps,
-                                                   cycle_off_modes, request_only)
+                                                   cycle_off_modes, request_only, timed_off)
             
             success = True
             
@@ -262,6 +319,7 @@ def generate_condensed_schedule(already_existing_presence_with_override = None, 
                 "requested_temps":requested_temps,
                 "cycle_off_modes":cycle_off_modes,
                 "request_only":request_only,
+                "timed_off":timed_off,
                 "condensed_schedule":condensed_schedule
                 }
         except ModuleException as e:
@@ -271,7 +329,10 @@ def generate_condensed_schedule(already_existing_presence_with_override = None, 
 
         log({f"success_generating_condensed_schedule":success})
 
-def generate_schedule(for_how_many_days: int, request_only=()):
+def generate_schedule(for_how_many_days: int, request_only=(), timed_off=None):
+    def held(room, day):
+        return room in request_only or str(day) in (timed_off or {}).get(room, {})
+
     success = False
     try:
         room_requests = read_request_rows(
@@ -306,7 +367,7 @@ def generate_schedule(for_how_many_days: int, request_only=()):
                 timepoint_info = generate_timepoint_info(timepoint)
                 for room in rooms_list:
                     # A master-off room can warm up only for an explicit form request.
-                    set_temp = 0 if room in request_only else get_presence_patterns_with_weekly_cycle_weighted_average(
+                    set_temp = 0 if held(room, timepoint_info['unix_day']) else get_presence_patterns_with_weekly_cycle_weighted_average(
                         room, timepoint_info['day_of_week'], hour_of_day)
                     requested_temp = None
                     
@@ -340,14 +401,15 @@ def generate_schedule(for_how_many_days: int, request_only=()):
             temp[room_num] = {}
             for day,presence in days_presence.items():
                 temp[room_num][day] = {}
+                off = held(room_num, day)
                 for hour, val in presence.items():
                     params = warming_params[room_num]
-                    baseline = (params['t_off'] if room_num in request_only else
+                    baseline = (params['t_off'] if off else
                                 params['t_min'] + val * (params['t_max'] - params['t_min']))
                     temp[room_num][day][hour] = requested_temps.get(room_num, {}).get(day, {}).get(hour, baseline)
                     if hour in cycle_off_modes.get(room_num, {}).get(day, {}):
                         mode = cycle_off_modes[room_num][day][hour]
-                        temp[room_num][day][hour] = params['t_off' if mode or room_num in request_only else 't_min']
+                        temp[room_num][day][hour] = params['t_off' if mode or off else 't_min']
 
 
         # Calculate warming curves for rooms from parameters
@@ -381,12 +443,13 @@ def generate_schedule(for_how_many_days: int, request_only=()):
         heating = copy.deepcopy(temp)
         for room_num, days_temp in heating.items():
             for day, temps in days_temp.items():
+                off = held(room_num, day)
                 for h in range(24):
                     set_temp = temps[str(h)]
                     # Reuse the same warming model for requests above the usual comfort temperature.
                     # The ordinary occupancy schedule retains its existing curve unchanged.
                     requested = requested_temps.get(room_num, {}).get(day, {}).get(str(h))
-                    if room_num in request_only and (requested is None or
+                    if off and (requested is None or
                             str(h) in cycle_off_modes.get(room_num, {}).get(day, {})):
                         continue
                     curve = warming_curve[room_num]
@@ -406,7 +469,7 @@ def generate_schedule(for_how_many_days: int, request_only=()):
                         if h - b_h >=0:
                             # A later booking must not overwrite an earlier explicit
                             # request. Normal upward interpolation still joins them.
-                            if room_num in request_only and str(h - b_h) in requested_temps[room_num][day]:
+                            if off and str(h - b_h) in requested_temps[room_num][day]:
                                 continue
                             heating[room_num][day][str(h - b_h)] = max(
                                     heating[room_num][day][str(h - b_h)],
@@ -418,8 +481,9 @@ def generate_schedule(for_how_many_days: int, request_only=()):
         schedule = copy.deepcopy(heating)
         for room_num, room_schedule_for_days in schedule.items():
             for day, room_schedule in room_schedule_for_days.items():
+                off = held(room_num, day)
                 for h, set_temp in room_schedule.items():
-                    if room_num in request_only and set_temp == warming_params[room_num]['t_off']:
+                    if off and set_temp == warming_params[room_num]['t_off']:
                         continue  # The off temperature itself has no absence setback.
                     enforce_no_presence = int(
                         isinstance(rooms_info[room_num]['pres'], str)
@@ -431,7 +495,7 @@ def generate_schedule(for_how_many_days: int, request_only=()):
                     ),1)
                     if h in cycle_off_modes.get(room_num, {}).get(day, {}):
                         mode = cycle_off_modes[room_num][day][h]
-                        schedule[room_num][day][h] = warming_params[room_num]['t_off' if mode or room_num in request_only else 't_min']
+                        schedule[room_num][day][h] = warming_params[room_num]['t_off' if mode or off else 't_min']
 
         report('Successfully generated schedule.')
         success = True
@@ -444,7 +508,8 @@ def generate_schedule(for_how_many_days: int, request_only=()):
 
     log({f"success_generating_schedule":success})
 
-def presence_enforcer(presence_with_override, schedule, requested_temps=None, cycle_off_modes=None, request_only=()):
+def presence_enforcer(presence_with_override, schedule, requested_temps=None, cycle_off_modes=None,
+                      request_only=(), timed_off=None):
     success = False
     condensed_schedule = copy.deepcopy(schedule)
     try:
@@ -470,7 +535,7 @@ def presence_enforcer(presence_with_override, schedule, requested_temps=None, cy
                 requested = (requested_temps or {}).get(room_num, {}).get(day, {}).get(str(int(h)))
                 if requested is not None:
                     condensed_schedule[room_num][day][str(int(h))] = requested
-                elif room_num not in request_only:
+                elif room_num not in request_only and day not in (timed_off or {}).get(room_num, {}):
                     condensed_schedule[room_num][day][str(int(h))] = warming_params[room_num]['t_max']
 
         # Strong holds ignore presence; soft holds keep the presence-restored current hour.
@@ -492,7 +557,7 @@ def presence_enforcer(presence_with_override, schedule, requested_temps=None, cy
 #endregion
 
 #region Export condensed schedule locally
-def export_condensed_schedule_locally(condensed_schedule:dict, request_only):
+def export_condensed_schedule_locally(condensed_schedule:dict, request_only, timed_off=None):
     report('\nEXPORT CONDENSED SCHEDULE')
     success = False
     try:
@@ -501,6 +566,8 @@ def export_condensed_schedule_locally(condensed_schedule:dict, request_only):
         local = dict(condensed_schedule)
         for room, off in request_only.items():
             local[room] = dict(local[room], _request_only_t_off=off)
+        for room, days in (timed_off or {}).items():
+            local[room] = dict(local[room], _timed_room_off=days)
         # The controller can be reading while we publish. The project's atomic
         # JSON writer accepts mappings as well as arrays.
         export_json_list_to_json_file(local, f'{export_path_prefix}config/scheduling/condensed_schedule.json')
@@ -607,6 +674,7 @@ if __name__ == "__main__":
         warming_params = extract_warming_params()
         check_scheduling_files_expiry(6) # Refresh files older than 6 hours, no matter what
         update_local_scheduling_files()
+        refresh_room_closures()
         pres_with_o_schedule_and_condensed_schedule = generate_condensed_schedule(presence_with_override, schedule, 7, requested_temps, cycle_off_modes) # Generate condensed schedule for the following week
         requested_temps = pres_with_o_schedule_and_condensed_schedule['requested_temps']
         cycle_off_modes = pres_with_o_schedule_and_condensed_schedule['cycle_off_modes']
@@ -614,7 +682,9 @@ if __name__ == "__main__":
         schedule = pres_with_o_schedule_and_condensed_schedule['schedule'] # No current presence effects
         condensed_schedule = pres_with_o_schedule_and_condensed_schedule['condensed_schedule'] # Current presence effects added
         if condensed_schedule:
-            export_condensed_schedule_locally(condensed_schedule, pres_with_o_schedule_and_condensed_schedule['request_only'])
+            export_condensed_schedule_locally(condensed_schedule,
+                                             pres_with_o_schedule_and_condensed_schedule['request_only'],
+                                             pres_with_o_schedule_and_condensed_schedule['timed_off'])
             update_condensed_schedule_on_firebase(condensed_schedule)
             update_valid_requests_on_firebase()
         if settings['dev']:
