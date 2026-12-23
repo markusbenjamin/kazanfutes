@@ -1323,11 +1323,15 @@ function dashboardBoilerWarnings(system, now = dashboardNow()) {
     const error = system?.state?.boiler_error;
     const rain = system?.state?.rain_protection;
     const age = Number.isFinite(rain?.checked_at_epoch) ? now.getTime() / 1000 - rain.checked_at_epoch : NaN;
+    // Historical control logs retain these modes even without the separately
+    // published Firebase rain latch. Keep this fallback exclusive to replay.
+    const replayRain = typeof dashboardReplayActive === 'function' && dashboardReplayActive()
+        && ['rain_shutdown', 'rain_residual_heat'].includes(system?.state?.mode);
     return {
         boilerError: typeof error === 'string' && error.trim().length > 0,
         // The manager publishes a status object even during normal operation.
-        // Only its fresh, running rain-shutdown latch represents rain protection.
-        rainProtection: rain?.enabled === true && rain.running === true && rain.rain_shutdown === true
+        // Live mode still requires its fresh, running rain-shutdown latch.
+        rainProtection: replayRain || rain?.enabled === true && rain.running === true && rain.rain_shutdown === true
             && Number.isFinite(rain.fresh_for_seconds) && rain.fresh_for_seconds > 0
             && Number.isFinite(age) && age >= -30 && age <= rain.fresh_for_seconds
     };

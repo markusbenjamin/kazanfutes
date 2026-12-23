@@ -44,6 +44,49 @@ run('dashboardReplayTime = null;');
 assert.equal(run('replayPlotPayload({[day]:plots})[day].room_1_measurements.length'),2,'Returning live removes the cutoff');
 assert.equal(run('replayAsOf(replayIndex([{timestamp:"b",value:1},{timestamp:"a",value:0},{timestamp:"b",value:2}]),"b").value'),2,'Sort once and let the latest duplicate win');
 assert.equal(run('replayAsOf([],"x")'),null);
+const dashboardSource=fs.readFileSync('docs/data.js','utf8');
+vm.runInContext(dashboardSource.slice(dashboardSource.indexOf('function dashboardBoilerWarnings('),
+    dashboardSource.indexOf('function updateBoilerColor(')),context);
+run(`
+const rainDay='2026-12-21';
+const rainRow=(stamp,mode,pump)=>({...state(stamp,20,pump),state:{...state(stamp,20,pump).state,mode,
+    room_states:{1:1},boiler_state:mode==='heating_on'?1:0}});
+const rainHistory={seed:[],schedule:[],control:[
+    rainRow(rainDay+'-11-45-13','heating_on',1),
+    rainRow(rainDay+'-11-46-13','rain_residual_heat',1),
+    rainRow(rainDay+'-11-57-13','rain_shutdown',0),
+    rainRow(rainDay+'-15-42-13','heating_on',1)]};
+const rainModel=new DashboardReplayDay(rainDay,rainHistory,{});
+const rainAt=stamp=>{
+    dashboardReplayTime=livePlotDate(stamp).getTime();
+    return rainModel.snapshot(dashboardNow());
+};
+`);
+for(const [time,active,pump] of [['11-45-13',false,1],['11-46-13',true,1],['11-57-13',true,0],
+    ['15-42-12',true,0],['15-42-13',false,1],['11-50-00',true,1]]) {
+    run(`replayLastSystem=rainAt(rainDay+'-${time}')`);
+    assert.equal(run('dashboardBoilerWarnings(replayLastSystem.system).rainProtection'),active,
+        'Use the recorded rain mode at the cursor, including backward seeking and restoration');
+    assert.equal(run('replayLastSystem.system.state.pump_states[1]'),pump,
+        'Rain protection must preserve logged residual circulation and pump shutdowns');
+    assert.equal(run('replayLastSystem.system.state.room_states[1]'),1,'Do not erase room heat demand');
+    assert.equal(run('replayLastSystem.system.state.rain_protection'),undefined,
+        'Archived modes work without inventing a Firebase status or its freshness');
+}
+run(`
+const midnightRain=new DashboardReplayDay('2026-12-22',{
+    seed:[rainRow('2026-12-21-23-59-13','rain_shutdown',0)],schedule:[],
+    control:[rainRow('2026-12-22-01-00-13','heating_on',1)]},{});
+dashboardReplayTime=livePlotDate('2026-12-22-00-00-00').getTime();
+`);
+assert.equal(run('dashboardBoilerWarnings(midnightRain.snapshot(dashboardNow()).system).rainProtection'),true,
+    'A rain shutdown already in progress at midnight is seeded from the previous day');
+assert.equal(run('dashboardBoilerWarnings(model.snapshot(new Date(2026,10,10,9)).system).rainProtection'),false,
+    'Older snapshots without a mode do not invent rain protection');
+run('dashboardReplayTime=null');
+assert.equal(run('dashboardBoilerWarnings(replayLastSystem.system).rainProtection'),false,
+    'Live warnings still require the published fresh Firebase latch, not controller mode');
+assert.equal(run('rainHistory.control[1].state.rain_protection'),undefined,'Historical snapshots remain unchanged');
 const pickerNodes = {
     'replay-day': {value:'2026-11-04'},
     'replay-date-display': {dataset:{},textContent:''},
@@ -68,4 +111,4 @@ run('updateReplayWeekday(); selectReplayDay(1);');
 assert.equal(pickerNodes['replay-next-day'].disabled,true,'Future dates are unavailable');
 assert.equal(pickerNodes['replay-day'].value,'2026-11-11');
 assert.equal(loads,0);
-console.log('Replay: midnight seeding, as-of lookup, backward seek, day enablement, freshness, immutability, future clipping and live reset passed.');
+console.log('Replay: midnight seeding, historical rain shutdown/restoration, residual circulation, backward seek, day enablement, freshness, immutability, future clipping and live reset passed.');
