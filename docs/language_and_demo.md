@@ -55,11 +55,16 @@ English text uses `admin_message_en`, `rain_protection_message_en` and
 an absent/blank text in the selected language is hidden, with no built-in replacement.
 
 All messages share the centered pink dialog, formatting and Ok/X/Escape controls.
+Plain `https://`, `http://`, `www.` and `mailto:` links are clickable, as are
+named Markdown links (`[label](URL)`). Web links open in a separate tab.
 The lowest numeric priority among active, nonempty messages wins (1 before 2 before 3).
 Missing or invalid priorities rank last; equal priorities use rain, boiler, admin order. Admin
 messages are always eligible. Boiler errors follow the nonempty `system/state/boiler_error`
 string; rain protection follows the fresh, running `system/state/rain_protection.rain_shutdown` latch.
 Both conditions make the boiler black independently of message text or priority.
+During replay, logged `rain_shutdown` and `rain_residual_heat` modes also restore
+the historical rain-protection visuals, preserving the recorded pump activity.
+Message popups remain suppressed throughout replay.
 Only these operational states come from Firebase; its message text/config copy
 cannot overwrite the directly downloaded Sheet values. During a failed Sheet
 request, the last successfully read messages remain in effect.
