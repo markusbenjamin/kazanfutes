@@ -12,29 +12,51 @@ const dashboardMessageLanguageAcknowledgements = new Map();
 let displayedDashboardMessage = "";
 let dashboardMessageConfig = {};
 
+function adminMessageLink(label, address) {
+    try {
+        const url = new URL(/^www\./i.test(address) ? 'https://' + address : address);
+        if (["https:", "http:", "mailto:"].includes(url.protocol)) {
+            const element = document.createElement("a");
+            element.href = url.href;
+            element.textContent = label;
+            if (url.protocol !== 'mailto:') {
+                element.target = '_blank';
+                element.rel = 'noopener noreferrer';
+            }
+            return element;
+        }
+    } catch (error) {
+        // Invalid or unsafe links remain readable, literal text.
+    }
+}
+
 function appendAdminMessageInline(parent, text) {
     // Build DOM nodes, never HTML: Sheet content cannot run scripts or handlers.
-    const tokens = /(\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\(([^\s)]+)\))/g;
+    const tokens = /(\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\(([^\s)]+)\)|\b((?:https?:\/\/|mailto:|www\.)[^\s<>"']+))/gi;
     let previousEnd = 0;
     for (const match of text.matchAll(tokens)) {
         parent.append(document.createTextNode(text.slice(previousEnd, match.index)));
-        let element;
+        let element, suffix = '';
         if (match[2] || match[3]) {
             element = document.createElement(match[2] ? "strong" : "em");
-            element.textContent = match[2] || match[3];
-        } else {
-            try {
-                const url = new URL(match[5]);
-                if (["https:", "http:", "mailto:"].includes(url.protocol)) {
-                    element = document.createElement("a");
-                    element.href = url.href;
-                    element.textContent = match[4];
-                }
-            } catch (error) {
-                // Invalid or unsafe links remain readable, literal text.
+            appendAdminMessageInline(element, match[2] || match[3]);
+        } else if (match[6]) {
+            let address = match[6];
+            // Keep sentence punctuation outside links, retaining balanced URL parentheses.
+            const pairs = {')':'(', ']':'[', '}':'{'};
+            while (address) {
+                const last = address.at(-1), opening = pairs[last];
+                if (!/[.,;:!?]/.test(last) && !(opening
+                    && address.split(last).length > address.split(opening).length)) break;
+                address = address.slice(0, -1);
             }
+            suffix = match[6].slice(address.length);
+            element = adminMessageLink(address, address);
+        } else {
+            element = adminMessageLink(match[4], match[5]);
         }
         parent.append(element || document.createTextNode(match[0]));
+        if (element && suffix) parent.append(document.createTextNode(suffix));
         previousEnd = match.index + match[0].length;
     }
     parent.append(document.createTextNode(text.slice(previousEnd)));
