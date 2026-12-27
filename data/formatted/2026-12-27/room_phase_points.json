@@ -11,8 +11,100 @@
     "rooms": {
         "1": {
             "coverage": {
-                "measured": 403,
+                "measured": 413,
                 "estimated": 2,
+                "unavailable": 0
+            },
+            "model": {
+                "heat_tau_s": 600.0,
+                "cool_tau_s": 3600.0,
+                "gain": 1.0,
+                "valve_exponent": 0.7,
+                "quality": "partly_fitted",
+                "fitted_parts": [
+                    "cooling"
+                ],
+                "heating_samples": 0,
+                "cooling_samples": 1793
+            },
+            "probe_sources": [
+                "oktopusz_1_radiator_shelly/temperature:100"
+            ]
+        },
+        "2": {
+            "coverage": {
+                "measured": 415,
+                "estimated": 0,
+                "unavailable": 0
+            },
+            "model": {
+                "heat_tau_s": 600.0,
+                "cool_tau_s": 3600.0,
+                "gain": 1.0,
+                "valve_exponent": 0.7,
+                "quality": "partly_fitted",
+                "fitted_parts": [
+                    "cooling"
+                ],
+                "heating_samples": 0,
+                "cooling_samples": 1740
+            },
+            "probe_sources": [
+                "ovi_radiatorok_shelly/temperature:100",
+                "ovi_radiatorok_shelly/temperature:101",
+                "ovi_radiatorok_shelly/temperature:102",
+                "ovi_radiatorok_shelly/temperature:103"
+            ]
+        },
+        "3": {
+            "coverage": {
+                "measured": 409,
+                "estimated": 0,
+                "unavailable": 6
+            },
+            "model": {
+                "heat_tau_s": 600.0,
+                "cool_tau_s": 3600.0,
+                "gain": 1.0,
+                "valve_exponent": 0.7,
+                "quality": "partly_fitted",
+                "fitted_parts": [
+                    "cooling"
+                ],
+                "heating_samples": 0,
+                "cooling_samples": 1740
+            },
+            "probe_sources": [
+                "pk_radiatorok_shelly/temperature:100",
+                "pk_radiatorok_shelly/temperature:101"
+            ]
+        },
+        "4": {
+            "coverage": {
+                "measured": 415,
+                "estimated": 0,
+                "unavailable": 0
+            },
+            "model": {
+                "heat_tau_s": 600.0,
+                "cool_tau_s": 3600.0,
+                "gain": 1.0,
+                "valve_exponent": 0.7,
+                "quality": "partly_fitted",
+                "fitted_parts": [
+                    "cooling"
+                ],
+                "heating_samples": 0,
+                "cooling_samples": 1854
+            },
+            "probe_sources": [
+                "szgk_radiator_shelly/temperature:100"
+            ]
+        },
+        "5": {
+            "coverage": {
+                "measured": 408,
+                "estimated": 7,
                 "unavailable": 0
             },
             "model": {
@@ -28,105 +120,13 @@
                 "cooling_samples": 1783
             },
             "probe_sources": [
-                "oktopusz_1_radiator_shelly/temperature:100"
-            ]
-        },
-        "2": {
-            "coverage": {
-                "measured": 405,
-                "estimated": 0,
-                "unavailable": 0
-            },
-            "model": {
-                "heat_tau_s": 600.0,
-                "cool_tau_s": 3600.0,
-                "gain": 1.0,
-                "valve_exponent": 0.7,
-                "quality": "partly_fitted",
-                "fitted_parts": [
-                    "cooling"
-                ],
-                "heating_samples": 0,
-                "cooling_samples": 1730
-            },
-            "probe_sources": [
-                "ovi_radiatorok_shelly/temperature:100",
-                "ovi_radiatorok_shelly/temperature:101",
-                "ovi_radiatorok_shelly/temperature:102",
-                "ovi_radiatorok_shelly/temperature:103"
-            ]
-        },
-        "3": {
-            "coverage": {
-                "measured": 399,
-                "estimated": 0,
-                "unavailable": 6
-            },
-            "model": {
-                "heat_tau_s": 600.0,
-                "cool_tau_s": 3600.0,
-                "gain": 1.0,
-                "valve_exponent": 0.7,
-                "quality": "partly_fitted",
-                "fitted_parts": [
-                    "cooling"
-                ],
-                "heating_samples": 0,
-                "cooling_samples": 1730
-            },
-            "probe_sources": [
-                "pk_radiatorok_shelly/temperature:100",
-                "pk_radiatorok_shelly/temperature:101"
-            ]
-        },
-        "4": {
-            "coverage": {
-                "measured": 405,
-                "estimated": 0,
-                "unavailable": 0
-            },
-            "model": {
-                "heat_tau_s": 600.0,
-                "cool_tau_s": 3600.0,
-                "gain": 1.0,
-                "valve_exponent": 0.7,
-                "quality": "partly_fitted",
-                "fitted_parts": [
-                    "cooling"
-                ],
-                "heating_samples": 0,
-                "cooling_samples": 1844
-            },
-            "probe_sources": [
-                "szgk_radiator_shelly/temperature:100"
-            ]
-        },
-        "5": {
-            "coverage": {
-                "measured": 398,
-                "estimated": 7,
-                "unavailable": 0
-            },
-            "model": {
-                "heat_tau_s": 600.0,
-                "cool_tau_s": 3600.0,
-                "gain": 1.0,
-                "valve_exponent": 0.7,
-                "quality": "partly_fitted",
-                "fitted_parts": [
-                    "cooling"
-                ],
-                "heating_samples": 0,
-                "cooling_samples": 1773
-            },
-            "probe_sources": [
                 "merce_radiatorok_2_shelly/temperature:101",
                 "merce_radiatorok_2_shelly/temperature:102"
             ]
         },
         "6": {
             "coverage": {
-                "measured": 405,
+                "measured": 415,
                 "estimated": 0,
                 "unavailable": 0
             },
@@ -140,7 +140,7 @@
                     "cooling"
                 ],
                 "heating_samples": 0,
-                "cooling_samples": 1029
+                "cooling_samples": 1039
             },
             "probe_sources": [
                 "studio_radiator_shelly/temperature:100"
@@ -148,7 +148,7 @@
         },
         "7": {
             "coverage": {
-                "measured": 405,
+                "measured": 415,
                 "estimated": 0,
                 "unavailable": 0
             },
@@ -162,7 +162,7 @@
                     "cooling"
                 ],
                 "heating_samples": 0,
-                "cooling_samples": 1844
+                "cooling_samples": 1854
             },
             "probe_sources": [
                 "golya_radiatorok_shelly/g\u00f3lya1",
@@ -172,7 +172,7 @@
         "8": {
             "coverage": {
                 "measured": 0,
-                "estimated": 405,
+                "estimated": 415,
                 "unavailable": 0
             },
             "model": {
@@ -190,7 +190,7 @@
         "9": {
             "coverage": {
                 "measured": 0,
-                "estimated": 405,
+                "estimated": 415,
                 "unavailable": 0
             },
             "model": {
@@ -208,7 +208,7 @@
         "10": {
             "coverage": {
                 "measured": 0,
-                "estimated": 405,
+                "estimated": 415,
                 "unavailable": 0
             },
             "model": {
@@ -225,7 +225,7 @@
         },
         "12": {
             "coverage": {
-                "measured": 398,
+                "measured": 408,
                 "estimated": 7,
                 "unavailable": 0
             },
@@ -239,7 +239,7 @@
                     "cooling"
                 ],
                 "heating_samples": 0,
-                "cooling_samples": 1768
+                "cooling_samples": 1778
             },
             "probe_sources": [
                 "merce_radiatorok_2_shelly/temperature:100"
@@ -247,7 +247,7 @@
         },
         "13": {
             "coverage": {
-                "measured": 405,
+                "measured": 415,
                 "estimated": 0,
                 "unavailable": 0
             },
@@ -261,7 +261,7 @@
                     "cooling"
                 ],
                 "heating_samples": 0,
-                "cooling_samples": 1760
+                "cooling_samples": 1770
             },
             "probe_sources": [
                 "gep_radiator_shelly/temperature:100"
